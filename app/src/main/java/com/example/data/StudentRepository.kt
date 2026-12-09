@@ -1,0 +1,395 @@
+package com.example.data
+
+import android.util.Patterns
+import com.example.ui.theme.AppLanguage
+import com.example.ui.theme.AppStrings
+import kotlinx.coroutines.flow.Flow
+import java.security.MessageDigest
+import java.security.SecureRandom
+import javax.crypto.SecretKeyFactory
+import javax.crypto.spec.PBEKeySpec
+
+sealed interface AuthResult {
+    data class Success(val firstName: String, val studentClass: String, val email: String) : AuthResult
+    data class Error(val message: String) : AuthResult
+}
+
+sealed interface HolidaySyncResult {
+    data class Success(val addedCount: Int) : HolidaySyncResult
+    data class Error(val message: String) : HolidaySyncResult
+}
+
+sealed interface DictionaryLookupResult {
+    data class Success(val data: DictionarySearchResult) : DictionaryLookupResult
+    data object NotFound : DictionaryLookupResult
+    data class Error(val message: String) : DictionaryLookupResult
+}
+
+sealed interface FeedbackSubmitResult {
+    data object Success : FeedbackSubmitResult
+    data class Error(val message: String) : FeedbackSubmitResult
+}
+
+class StudentRepository(private val dao: StudentDao) {
+    val scheduleItems: Flow<List<ScheduleItemEntity>> = dao.observeSchedule()
+    val dayPreps: Flow<List<DayPrepEntity>> = dao.observeDayPreps()
+    val grades: Flow<List<GradeEntity>> = dao.observeGrades()
+    val exams: Flow<List<ExamEntity>> = dao.observeExams()
+    val academicEvents: Flow<List<AcademicEventEntity>> = dao.observeAcademicEvents()
+    val attendance: Flow<List<AttendanceEntity>> = dao.observeAttendance()
+    val tasks: Flow<List<TaskWithSubtasks>> = dao.observeTasks()
+    val groupSubmissions: Flow<List<GroupSubmissionEntity>> = dao.observeGroupSubmissions()
+    val extracurriculars: Flow<List<ExtracurricularEntity>> = dao.observeExtracurriculars()
+    val financeTx: Flow<List<FinanceTxEntity>> = dao.observeFinanceTx()
+    val cashDues: Flow<List<CashDueEntity>> = dao.observeCashDues()
+    val savingsGoals: Flow<List<SavingsGoalEntity>> = dao.observeSavingsGoals()
+    val ebooks: Flow<List<EBookEntity>> = dao.observeEBooks()
+    val studyNotes: Flow<List<StudyNoteEntity>> = dao.observeStudyNotes()
+    val flashcards: Flow<List<FlashcardEntity>> = dao.observeFlashcards()
+    val stickyNotes: Flow<List<StickyNoteEntity>> = dao.observeStickyNotes()
+    val periodicElements: Flow<List<PeriodicElementEntity>> = dao.observePeriodicElements()
+    val userFeedback: Flow<List<FeedbackEntity>> = dao.observeFeedback()
+
+    suspend fun upsertDayPrep(prep: DayPrepEntity) = dao.upsertDayPrep(prep)
+    suspend fun upsertExam(exam: ExamEntity) = dao.upsertExam(exam)
+
+    // Tasks
+    suspend fun toggleTaskComplete(task: TaskEntity) {
+        val nextDone = !task.isCompleted
+        val nextStatus = if (nextDone) SubmissionStatus.DIKUMPULKAN.name else SubmissionStatus.BELUM.name
+        dao.updateTaskCompletion(task.id, nextDone, nextStatus)
+    }
+
+    suspend fun updateSubmissionStatus(task: TaskEntity, status: SubmissionStatus) {
+        val nextDone = status == SubmissionStatus.DIKUMPULKAN
+        dao.updateTaskCompletion(task.id, nextDone, status.name)
+    }
+
+    suspend fun toggleSubtaskDone(subtask: SubtaskEntity) =
+        dao.setSubtaskDone(subtask.id, !subtask.isDone)
+
+    // Group Task Submissions (Per-Subject)
+    suspend fun upsertGroupSubmission(item: GroupSubmissionEntity) =
+        dao.upsertGroupSubmission(item)
+
+    suspend fun deleteGroupSubmission(id: Long) =
+        dao.deleteGroupSubmission(id)
+
+    // Finance
+    suspend fun addFinanceTx(tx: FinanceTxEntity) = dao.insertFinanceTx(tx)
+    suspend fun deleteFinanceTx(id: Long) = dao.deleteFinanceTx(id)
+
+    suspend fun payCashDue(due: CashDueEntity) {
+        if (due.isPaid) return
+        val today = DateUtils.todayKey()
+        dao.upsertCashDue(due.copy(isPaid = true, paidDateKey = today))
+        dao.insertFinanceTx(
+            FinanceTxEntity(
+                title = "Bayar ${due.label}",
+                amount = due.amount,
+                isIncome = false,
+                category = "Uang Kas",
+                dateKey = today,
+            )
+        )
+    }
+
+    suspend fun payCustomClassCash(amount: Long, note: String) {
+        if (amount <= 0L) return
+        val today = DateUtils.todayKey()
+        dao.insertFinanceTx(
+            FinanceTxEntity(
+                title = note.trim().ifEmpty { "Bayar Uang Kas Kelas" },
+                amount = amount,
+                isIncome = false,
+                category = "Uang Kas",
+                dateKey = today,
+            )
+        )
+    }
+
+    // Validated User Feedback
+    suspend fun submitValidatedFeedback(
+        authorName: String,
+        authorEmail: String,
+        studentClass: String,
+        category: String,
+        rating: Int,
+        message: String,
+        strings: AppStrings,
+    ): FeedbackSubmitResult {
+        val cleanCategory = category.trim()
+        val cleanMessage = message.trim()
+        if (rating !in 1..5) return FeedbackSubmitResult.Error(strings.feedbackErrRating)
+        if (cleanCategory.isEmpty()) return FeedbackSubmitResult.Error(strings.feedbackErrCategory)
+        if (cleanMessage.length < 10) return FeedbackSubmitResult.Error(strings.feedbackErrMinLength)
+        dao.insertFeedback(
+            FeedbackEntity(
+                authorName = authorName.trim().ifEmpty { strings.defaultStudentName },
+                authorEmail = authorEmail.trim(),
+                studentClass = studentClass.trim(),
+                category = cleanCategory,
+                rating = rating,
+                message = cleanMessage,
+                isValidated = true,
+                createdDateKey = DateUtils.todayKey(),
+            )
+        )
+        return FeedbackSubmitResult.Success
+    }
+
+    suspend fun deleteFeedback(id: Long) = dao.deleteFeedback(id)
+
+    suspend fun addSavingsGoal(title: String, target: Long) =
+        dao.upsertSavingsGoal(SavingsGoalEntity(title = title, targetAmount = target, savedAmount = 0L))
+
+    suspend fun depositSavings(goal: SavingsGoalEntity, amount: Long) {
+        if (amount <= 0) return
+        dao.upsertSavingsGoal(goal.copy(savedAmount = goal.savedAmount + amount))
+        dao.insertFinanceTx(
+            FinanceTxEntity(
+                title = "Tabungan: ${goal.title}",
+                amount = amount,
+                isIncome = false,
+                category = "Tabungan",
+                dateKey = DateUtils.todayKey(),
+            )
+        )
+    }
+
+    suspend fun deleteSavingsGoal(id: Long) = dao.deleteSavingsGoal(id)
+
+    // Study Space: E-Books, Notes, Flashcards
+    suspend fun upsertEBook(book: EBookEntity) = dao.upsertEBook(book)
+    suspend fun deleteEBook(id: Long) = dao.deleteEBook(id)
+
+    suspend fun upsertStudyNote(note: StudyNoteEntity) = dao.upsertStudyNote(note)
+    suspend fun deleteStudyNote(id: Long) = dao.deleteStudyNote(id)
+
+    suspend fun upsertFlashcard(card: FlashcardEntity) = dao.upsertFlashcard(card)
+    suspend fun deleteFlashcard(id: Long) = dao.deleteFlashcard(id)
+
+    // Sticky Notes (Create, Edit, Reorder, Delete)
+    suspend fun upsertStickyNote(
+        id: Long?,
+        title: String,
+        content: String,
+        tone: StickyNoteTone,
+    ) {
+        val current = dao.getStickyNotesOnce()
+        val existing = current.firstOrNull { it.id == id }
+        val order = existing?.sortOrder ?: ((current.maxOfOrNull { it.sortOrder } ?: -1) + 1)
+        dao.upsertStickyNote(
+            StickyNoteEntity(
+                id = id ?: 0L,
+                title = title.trim(),
+                content = content.trim(),
+                colorTone = tone.name,
+                sortOrder = order,
+                updatedAtKey = DateUtils.todayKey(),
+            )
+        )
+    }
+
+    suspend fun moveStickyNote(noteId: Long, moveUp: Boolean) {
+        val list = dao.getStickyNotesOnce().toMutableList()
+        val index = list.indexOfFirst { it.id == noteId }
+        if (index == -1) return
+        val targetIndex = if (moveUp) index - 1 else index + 1
+        if (targetIndex !in list.indices) return
+        val moved = list.removeAt(index)
+        list.add(targetIndex, moved)
+        val updated = list.mapIndexed { idx, item -> item.copy(sortOrder = idx) }
+        dao.insertStickyNotes(updated)
+    }
+
+    suspend fun deleteStickyNote(id: Long) = dao.deleteStickyNote(id)
+
+    // Periodic Table (Editable & Customizable)
+    suspend fun upsertPeriodicElement(element: PeriodicElementEntity) =
+        dao.upsertPeriodicElement(element)
+
+    suspend fun resetPeriodicTableToDefault() {
+        dao.clearPeriodicElements()
+        dao.insertPeriodicElements(StudentDatabase.defaultPeriodicElements())
+    }
+
+    // Secure Local Login-Only Auth (PBKDF2WithHmacSHA256 + random salt)
+    suspend fun loginWithEmail(
+        studentName: String,
+        studentClass: String,
+        email: String,
+        password: String,
+        confirmPassword: String,
+        strings: AppStrings,
+    ): AuthResult {
+        val cleanName = studentName.trim()
+        val cleanClass = studentClass.trim()
+        val cleanEmail = email.trim()
+
+        if (cleanName.isEmpty()) return AuthResult.Error(strings.authErrNameRequired)
+        if (cleanClass.isEmpty()) return AuthResult.Error(strings.authErrClassRequired)
+        if (cleanEmail.isEmpty()) return AuthResult.Error(strings.authErrEmailRequired)
+        if (!isValidEmail(cleanEmail)) return AuthResult.Error(strings.authErrEmailInvalid)
+        if (password.isEmpty()) return AuthResult.Error(strings.authErrPasswordRequired)
+        if (password.length < 6) return AuthResult.Error(strings.authErrPasswordMin)
+        if (confirmPassword != password) return AuthResult.Error(strings.authErrPasswordMismatch)
+
+        val account = dao.findUserByEmail(cleanEmail)
+        val firstName = extractFirstName(cleanName)
+        if (account == null) {
+            val saltedHash = createSaltedPasswordHash(password)
+            dao.insertUser(
+                UserAccountEntity(
+                    fullName = cleanName,
+                    studentClass = cleanClass,
+                    email = cleanEmail,
+                    passwordHash = saltedHash,
+                    createdAtDateKey = DateUtils.todayKey(),
+                )
+            )
+            return AuthResult.Success(firstName = firstName, studentClass = cleanClass, email = cleanEmail)
+        }
+
+        if (!verifyPasswordHash(password, account.passwordHash)) {
+            return AuthResult.Error(strings.authErrWrongPassword)
+        }
+        dao.updateUser(account.copy(fullName = cleanName, studentClass = cleanClass))
+        return AuthResult.Success(
+            firstName = firstName,
+            studentClass = cleanClass,
+            email = account.email,
+        )
+    }
+
+    suspend fun deleteAccountAndData(email: String) {
+        dao.deleteAccountAndPersonalData(email.trim())
+    }
+
+    // Real API 1: Nager.Date Indonesian Public Holidays
+    suspend fun syncIndonesianHolidays(year: Int, language: AppLanguage): HolidaySyncResult {
+        return try {
+            val remote = ClassifyNetworkClient.holidayApi.getPublicHolidays(year = year, countryCode = "ID")
+            val existing = dao.getAllAcademicEventsOnce()
+            val existingDates = existing.filter { it.eventType == AcademicEventType.LIBUR.name }
+                .map { it.dateKey }
+                .toSet()
+
+            val toInsert = remote
+                .filter { it.date.isNotBlank() && it.date !in existingDates }
+                .map { dto ->
+                    val title = if (language == AppLanguage.EN) {
+                        dto.name.ifBlank { dto.localName }
+                    } else {
+                        dto.localName.ifBlank { dto.name }
+                    }
+                    AcademicEventEntity(
+                        title = title,
+                        dateKey = dto.date,
+                        eventType = AcademicEventType.LIBUR.name,
+                        notes = if (language == AppLanguage.EN) {
+                            "Synced via Nager.Date Public Holidays (ID)"
+                        } else {
+                            "Disinkronkan dari Nager.Date Public Holidays (ID)"
+                        },
+                    )
+                }
+            if (toInsert.isNotEmpty()) {
+                dao.insertAcademicEvents(toInsert)
+            }
+            HolidaySyncResult.Success(addedCount = toInsert.size)
+        } catch (e: Exception) {
+            HolidaySyncResult.Error(e.message ?: "Network error")
+        }
+    }
+
+    // Real API 2: Free Dictionary API
+    suspend fun lookupEnglishWord(rawWord: String): DictionaryLookupResult {
+        val word = rawWord.trim().lowercase()
+        if (word.isEmpty()) return DictionaryLookupResult.NotFound
+        return try {
+            val entries = ClassifyNetworkClient.dictionaryApi.lookupWord(word)
+            val first = entries.firstOrNull() ?: return DictionaryLookupResult.NotFound
+            val mappedMeanings = first.meanings.take(4).mapNotNull { meaning ->
+                val topDef = meaning.definitions.firstOrNull() ?: return@mapNotNull null
+                val syns = (meaning.synonyms + topDef.synonyms).distinct().take(5)
+                DictionaryMeaningResult(
+                    partOfSpeech = meaning.partOfSpeech,
+                    definition = topDef.definition,
+                    example = topDef.example,
+                    synonyms = syns,
+                )
+            }
+            if (mappedMeanings.isEmpty()) return DictionaryLookupResult.NotFound
+            DictionaryLookupResult.Success(
+                DictionarySearchResult(
+                    word = first.word,
+                    phonetic = first.phonetic.orEmpty(),
+                    meanings = mappedMeanings,
+                )
+            )
+        } catch (e: retrofit2.HttpException) {
+            if (e.code() == 404) DictionaryLookupResult.NotFound
+            else DictionaryLookupResult.Error("HTTP ${e.code()}")
+        } catch (e: Exception) {
+            DictionaryLookupResult.Error(e.message ?: "Network error")
+        }
+    }
+
+    companion object {
+        const val WEEKLY_CLASS_CASH_FEE = 3000L
+        private const val PBKDF2_ITERATIONS = 10_000
+        private const val KEY_LENGTH_BITS = 256
+
+        fun isValidEmail(email: String): Boolean =
+            Patterns.EMAIL_ADDRESS.matcher(email.trim()).matches()
+
+        fun extractFirstName(rawName: String): String {
+            val trimmed = rawName.trim()
+            val candidate = if (trimmed.contains("@")) {
+                trimmed.substringBefore("@").split(Regex("[._\\s]+")).firstOrNull()
+            } else {
+                trimmed.split(Regex("\\s+")).firstOrNull()
+            }
+            val first = candidate?.takeIf { it.isNotBlank() } ?: return "Pelajar"
+            return first.replaceFirstChar { ch ->
+                if (ch.isLowerCase()) ch.titlecase() else ch.toString()
+            }
+        }
+
+        fun createSaltedPasswordHash(password: String): String {
+            val salt = ByteArray(16)
+            SecureRandom().nextBytes(salt)
+            val hash = pbkdf2(password, salt)
+            return "${salt.toHex()}:${hash.toHex()}"
+        }
+
+        fun verifyPasswordHash(password: String, stored: String): Boolean {
+            val parts = stored.split(":")
+            if (parts.size != 2) return false
+            val salt = parts[0].hexToBytesOrNull() ?: return false
+            val expectedHash = parts[1].hexToBytesOrNull() ?: return false
+            val actualHash = pbkdf2(password, salt)
+            return MessageDigest.isEqual(expectedHash, actualHash)
+        }
+
+        private fun pbkdf2(password: String, salt: ByteArray): ByteArray {
+            val spec = PBEKeySpec(password.toCharArray(), salt, PBKDF2_ITERATIONS, KEY_LENGTH_BITS)
+            val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+            return factory.generateSecret(spec).encoded
+        }
+
+        private fun ByteArray.toHex(): String = joinToString("") { "%02x".format(it) }
+
+        private fun String.hexToBytesOrNull(): ByteArray? {
+            if (length % 2 != 0) return null
+            return try {
+                ByteArray(length / 2) { i ->
+                    substring(i * 2, i * 2 + 2).toInt(16).toByte()
+                }
+            } catch (_: NumberFormatException) {
+                null
+            }
+        }
+    }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Classify",
+  "description": "Aplikasi pendamping pelajar Classify untuk mengelola jadwal pelajaran, tugas, ujian, ruang belajar, dan keuangan pribadi.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
