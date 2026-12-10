@@ -153,6 +153,7 @@ private data class StudyBundle(
 private data class AsyncFlagsBundle(
     val isSavingGroup: Boolean,
     val isDeletingAccount: Boolean,
+    val isRefreshing: Boolean,
     val feedbackForm: FeedbackFormUiState,
     val feedbackBanner: FeedbackBannerState?,
     val supabaseStartupChecked: Boolean,
@@ -165,6 +166,7 @@ private data class AsyncUiBundle(
     val dictionary: DictionaryUiState,
     val isSavingGroup: Boolean,
     val isDeletingAccount: Boolean,
+    val isRefreshing: Boolean,
     val feedbackForm: FeedbackFormUiState,
     val feedbackBanner: FeedbackBannerState?,
     val supabaseStartupChecked: Boolean,
@@ -198,6 +200,7 @@ data class StudentUiState(
     val dictionary: DictionaryUiState = DictionaryUiState(),
     val isSavingGroup: Boolean = false,
     val isDeletingAccount: Boolean = false,
+    val isRefreshing: Boolean = false,
     val feedbackForm: FeedbackFormUiState = FeedbackFormUiState(),
     val feedbackBanner: FeedbackBannerState? = null,
 ) {
@@ -292,11 +295,13 @@ class StudentViewModel(
     private val dictionaryFlow = MutableStateFlow(DictionaryUiState())
     private val savingGroupFlow = MutableStateFlow(false)
     private val deletingAccountFlow = MutableStateFlow(false)
+    private val refreshingFlow = MutableStateFlow(false)
     private val feedbackFormFlow = MutableStateFlow(FeedbackFormUiState())
     private val feedbackBannerFlow = MutableStateFlow<FeedbackBannerState?>(null)
     private val supabaseStartupCheckedFlow = MutableStateFlow(false)
     private var timerJob: Job? = null
     private var bannerJob: Job? = null
+    private var refreshJob: Job? = null
     private var classCashPaymentInFlight = false
 
     private val academicFlow = combine(
@@ -342,12 +347,20 @@ class StudentViewModel(
         holidaySyncFlow,
         dictionaryFlow,
         combine(
-            savingGroupFlow,
-            deletingAccountFlow,
+            combine(savingGroupFlow, deletingAccountFlow, refreshingFlow) { g, d, r -> Triple(g, d, r) },
             feedbackFormFlow,
             feedbackBannerFlow,
             supabaseStartupCheckedFlow,
-        ) { g, d, ff, fb, startupChecked -> AsyncFlagsBundle(g, d, ff, fb, startupChecked) },
+        ) { flags, ff, fb, startupChecked ->
+            AsyncFlagsBundle(
+                isSavingGroup = flags.first,
+                isDeletingAccount = flags.second,
+                isRefreshing = flags.third,
+                feedbackForm = ff,
+                feedbackBanner = fb,
+                supabaseStartupChecked = startupChecked,
+            )
+        },
     ) { pomo, auth, holiday, dict, extra ->
         AsyncUiBundle(
             pomodoro = pomo,
@@ -356,6 +369,7 @@ class StudentViewModel(
             dictionary = dict,
             isSavingGroup = extra.isSavingGroup,
             isDeletingAccount = extra.isDeletingAccount,
+            isRefreshing = extra.isRefreshing,
             feedbackForm = extra.feedbackForm,
             feedbackBanner = extra.feedbackBanner,
             supabaseStartupChecked = extra.supabaseStartupChecked,
@@ -397,6 +411,7 @@ class StudentViewModel(
             dictionary = asyncUi.dictionary,
             isSavingGroup = asyncUi.isSavingGroup,
             isDeletingAccount = asyncUi.isDeletingAccount,
+            isRefreshing = asyncUi.isRefreshing,
             feedbackForm = asyncUi.feedbackForm,
             feedbackBanner = asyncUi.feedbackBanner,
         )
@@ -441,6 +456,44 @@ class StudentViewModel(
     fun dismissFeedbackBanner() {
         bannerJob?.cancel()
         feedbackBannerFlow.value = null
+    }
+
+    fun refreshWorkspaceData() {
+        if (refreshingFlow.value) return
+        refreshJob = viewModelScope.launch {
+            refreshingFlow.value = true
+            val s = stringsFor(uiState.value.prefs.language)
+            try {
+                val prefs = prefsRepo.preferences.first()
+                if (!prefs.isLoggedIn) return@launch
+
+                if (SupabaseConfig.isConfigured && prefs.loggedInEmail.isNotBlank()) {
+                    when (val result = repo.syncSupabaseWorkspace(prefs.loggedInEmail)) {
+                        is SupabaseStartupSyncResult.Synced -> {
+                            prefsRepo.setClassCashTotal(result.classCashTotal)
+                            showFeedbackBanner(s.refreshSuccessBanner)
+                        }
+                        SupabaseStartupSyncResult.NeedsSignIn -> {
+                            showFeedbackBanner(s.refreshSessionExpiredBanner, isError = true)
+                            repo.clearSupabaseSession()
+                            prefsRepo.logout()
+                        }
+                        SupabaseStartupSyncResult.Unavailable -> {
+                            showFeedbackBanner(s.refreshErrorBanner, isError = true)
+                        }
+                    }
+                } else {
+                    delay(350L)
+                    showFeedbackBanner(s.refreshLocalBanner)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                showFeedbackBanner(s.refreshErrorBanner, isError = true)
+            } finally {
+                refreshingFlow.value = false
+            }
+        }
     }
 
     // Welcome & Auth
@@ -490,6 +543,8 @@ class StudentViewModel(
     }
 
     fun logout() {
+        refreshJob?.cancel()
+        refreshingFlow.value = false
         viewModelScope.launch {
             repo.clearSupabaseSession()
             prefsRepo.logout()
@@ -498,6 +553,8 @@ class StudentViewModel(
     }
 
     fun deleteAccount(onCompleted: () -> Unit) {
+        refreshJob?.cancel()
+        refreshingFlow.value = false
         viewModelScope.launch {
             deletingAccountFlow.value = true
             delay(280L)

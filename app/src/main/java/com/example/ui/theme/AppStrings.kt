@@ -32,6 +32,7 @@ interface AppStrings {
     val all: String
     val search: String
     val reset: String
+    val refreshContentDesc: String
     val loading: String
     val emptyNoData: String
     val generalSubject: String
@@ -403,6 +404,10 @@ interface AppStrings {
     val feedbackPeriodicSaved: (String) -> String
     val feedbackPeriodicReset: String
     val feedbackBagSaved: String
+    val refreshSuccessBanner: String
+    val refreshLocalBanner: String
+    val refreshErrorBanner: String
+    val refreshSessionExpiredBanner: String
     // Reminders & Settings
     val remindersTitle: String
     val nightReminderTitle: String
@@ -460,6 +465,7 @@ private object IndonesianStrings : AppStrings {
     override val all = "Semua"
     override val search = "Cari"
     override val reset = "Reset"
+    override val refreshContentDesc = "Segarkan data"
     override val loading = "Memuat..."
     override val emptyNoData = "Belum ada data."
     override val generalSubject = "Umum"
@@ -816,6 +822,10 @@ private object IndonesianStrings : AppStrings {
     override val feedbackPeriodicSaved: (String) -> String = { sym -> "Detail unsur $sym berhasil disimpan!" }
     override val feedbackPeriodicReset = "Tabel periodik dikembalikan ke 118 unsur standar."
     override val feedbackBagSaved = "Checklist tas sekolah berhasil diperbarui!"
+    override val refreshSuccessBanner = "Data sekolah & akun berhasil diperbarui!"
+    override val refreshLocalBanner = "Data halaman berhasil disegarkan!"
+    override val refreshErrorBanner = "Gagal menyegarkan data. Periksa koneksi internet Anda."
+    override val refreshSessionExpiredBanner = "Sesi masuk berakhir. Silakan masuk kembali."
     override val remindersTitle = "Pengingat & Persiapan"
     override val nightReminderTitle = "Pengingat Malam"
     override val nightReminderSub = "Persiapan sekolah besok"
@@ -872,6 +882,7 @@ private object EnglishStrings : AppStrings {
     override val all = "All"
     override val search = "Search"
     override val reset = "Reset"
+    override val refreshContentDesc = "Refresh data"
     override val loading = "Loading..."
     override val emptyNoData = "No data available yet."
     override val generalSubject = "General"
@@ -1228,6 +1239,10 @@ private object EnglishStrings : AppStrings {
     override val feedbackPeriodicSaved: (String) -> String = { sym -> "Element $sym details saved!" }
     override val feedbackPeriodicReset = "Periodic table reset to 118 standard elements."
     override val feedbackBagSaved = "School bag checklist updated!"
+    override val refreshSuccessBanner = "School & account data refreshed!"
+    override val refreshLocalBanner = "Page data refreshed!"
+    override val refreshErrorBanner = "Could not refresh data. Check your internet connection."
+    override val refreshSessionExpiredBanner = "Session expired. Please sign in again."
     override val remindersTitle = "Reminders & Preparation"
     override val nightReminderTitle = "Night Reminder"
     override val nightReminderSub = "Tomorrow's school prep"

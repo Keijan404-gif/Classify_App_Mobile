@@ -292,6 +292,7 @@ fun StudentAppRoot() {
                                                         },
                                                         onOpenFeedback = { showFeedbackSheet = true },
                                                         onToggleTaskComplete = viewModel::toggleTaskComplete,
+                                                        onRefresh = viewModel::refreshWorkspaceData,
                                                     )
 
                                                     MainTab.ACADEMIC -> AcademicScreen(
@@ -305,6 +306,7 @@ fun StudentAppRoot() {
                                                             financeNavTrigger++
                                                             activeTab = MainTab.FINANCE
                                                         },
+                                                        onRefresh = viewModel::refreshWorkspaceData,
                                                     )
 
                                                     MainTab.TASKS -> TasksActivitiesScreen(
@@ -315,6 +317,7 @@ fun StudentAppRoot() {
                                                         onSaveGroupSubmission = viewModel::saveGroupSubmission,
                                                         onUpdateGroupStatus = viewModel::updateGroupSubmissionStatus,
                                                         onDeleteGroupSubmission = viewModel::deleteGroupSubmission,
+                                                        onRefresh = viewModel::refreshWorkspaceData,
                                                     )
 
                                                     MainTab.STUDY -> StudySpaceScreen(
@@ -335,6 +338,7 @@ fun StudentAppRoot() {
                                                         onLookupDictionary = viewModel::lookupDictionaryWord,
                                                         onSavePeriodicElement = viewModel::savePeriodicElement,
                                                         onResetPeriodicTable = viewModel::resetPeriodicTable,
+                                                        onRefresh = viewModel::refreshWorkspaceData,
                                                     )
 
                                                     MainTab.FINANCE -> FinanceScreen(
@@ -348,6 +352,7 @@ fun StudentAppRoot() {
                                                         onAddSavingsGoal = viewModel::addSavingsGoal,
                                                         onDepositSavings = viewModel::depositSavings,
                                                         onDeleteSavingsGoal = viewModel::deleteSavingsGoal,
+                                                        onRefresh = viewModel::refreshWorkspaceData,
                                                     )
                                                 }
                                             }

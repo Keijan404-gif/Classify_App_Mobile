@@ -59,6 +59,8 @@ import com.example.ui.StudentUiState
 import com.example.ui.components.CircularIconBadge
 import com.example.ui.components.ClassifyComboBox
 import com.example.ui.components.ClassifyPastelCard
+import com.example.ui.components.ClassifyPullToRefreshBox
+import com.example.ui.components.ClassifyRefreshButton
 import com.example.ui.components.PastelTone
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.components.SegmentedPillBar
@@ -84,6 +86,7 @@ fun FinanceScreen(
     onAddSavingsGoal: (String, Long) -> Unit,
     onDepositSavings: (SavingsGoalEntity, Long) -> Unit,
     onDeleteSavingsGoal: (Long) -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = ClassifyStrings.current
@@ -142,6 +145,11 @@ fun FinanceScreen(
                             Text(if (subTab == 0) strings.recordBtn else strings.goalBtn)
                         }
                     }
+                    ClassifyRefreshButton(
+                        isRefreshing = uiState.isRefreshing,
+                        onClick = onRefresh,
+                        testTag = "finance_refresh_btn",
+                    )
                 }
 
                 SegmentedPillBar(
@@ -158,11 +166,16 @@ fun FinanceScreen(
                 modifier = Modifier.weight(1f),
                 label = "financeSubTabTransition",
             ) { activeSubTab ->
-                LazyColumn(
+                ClassifyPullToRefreshBox(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
                     when (activeSubTab) {
                 0 -> {
                     item(key = "fin_hero_allowance") {
@@ -677,6 +690,7 @@ fun FinanceScreen(
             }
 
                     item { Spacer(modifier = Modifier.height(104.dp)) }
+                    }
                 }
             }
         }

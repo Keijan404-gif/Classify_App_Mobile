@@ -84,6 +84,8 @@ import com.example.ui.StudentUiState
 import com.example.ui.components.ClassifyComboBox
 import com.example.ui.components.ClassifyEase
 import com.example.ui.components.ClassifyPastelCard
+import com.example.ui.components.ClassifyPullToRefreshBox
+import com.example.ui.components.ClassifyRefreshButton
 import com.example.ui.components.PastelTone
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.components.StatusPill
@@ -117,6 +119,7 @@ fun StudySpaceScreen(
     onLookupDictionary: (String) -> Unit,
     onSavePeriodicElement: (PeriodicElementEntity) -> Unit,
     onResetPeriodicTable: () -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = ClassifyStrings.current
@@ -163,12 +166,24 @@ fun StudySpaceScreen(
                     .padding(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                Text(
-                    text = strings.studyTitle,
-                    style = MaterialTheme.typography.headlineMedium,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = strings.studyTitle,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground,
+                        modifier = Modifier.weight(1f),
+                    )
+                    ClassifyRefreshButton(
+                        isRefreshing = uiState.isRefreshing,
+                        onClick = onRefresh,
+                        testTag = "study_refresh_btn",
+                    )
+                }
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
@@ -220,11 +235,16 @@ fun StudySpaceScreen(
                 modifier = Modifier.weight(1f),
                 label = "studySubTabTransition",
             ) { activeSubTab ->
-                LazyColumn(
+                ClassifyPullToRefreshBox(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
                     when (activeSubTab) {
                 0 -> {
                     item(key = "pomodoro_card") {
@@ -654,6 +674,7 @@ fun StudySpaceScreen(
             }
 
                     item { Spacer(modifier = Modifier.height(104.dp)) }
+                    }
                 }
             }
         }

@@ -67,6 +67,8 @@ import com.example.data.WeekType
 import com.example.ui.StudentUiState
 import com.example.ui.components.CircularIconBadge
 import com.example.ui.components.ClassifyPastelCard
+import com.example.ui.components.ClassifyPullToRefreshBox
+import com.example.ui.components.ClassifyRefreshButton
 import com.example.ui.components.PastelTone
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.components.SegmentedPillBar
@@ -88,6 +90,7 @@ fun AcademicScreen(
     onToggleExamTopic: (ExamEntity, Int) -> Unit,
     onSyncHolidays: () -> Unit,
     onOpenClassCash: () -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = ClassifyStrings.current
@@ -139,6 +142,11 @@ fun AcademicScreen(
                         containerColor = MaterialTheme.colorScheme.tertiaryContainer,
                         contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
                     )
+                    ClassifyRefreshButton(
+                        isRefreshing = uiState.isRefreshing,
+                        onClick = onRefresh,
+                        testTag = "academic_refresh_btn",
+                    )
                 }
 
                 SegmentedPillBar(
@@ -160,11 +168,16 @@ fun AcademicScreen(
                 modifier = Modifier.weight(1f),
                 label = "academicSubTabTransition",
             ) { activeSubTab ->
-                LazyColumn(
+                ClassifyPullToRefreshBox(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
+                    ) {
                     when (activeSubTab) {
                 0 -> {
                     item(key = "parity_toggle") {
@@ -626,6 +639,7 @@ fun AcademicScreen(
             }
 
                     item { Spacer(modifier = Modifier.height(104.dp)) }
+                    }
                 }
             }
         }

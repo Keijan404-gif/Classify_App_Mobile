@@ -72,6 +72,8 @@ import com.example.ui.StudentUiState
 import com.example.ui.components.CircularIconBadge
 import com.example.ui.components.ClassifyComboBox
 import com.example.ui.components.ClassifyPastelCard
+import com.example.ui.components.ClassifyPullToRefreshBox
+import com.example.ui.components.ClassifyRefreshButton
 import com.example.ui.components.PastelTone
 import com.example.ui.components.SectionHeaderRow
 import com.example.ui.components.SegmentedPillBar
@@ -99,6 +101,7 @@ fun TasksActivitiesScreen(
     onSaveGroupSubmission: (GroupSubmissionEntity, () -> Unit) -> Unit,
     onUpdateGroupStatus: (GroupSubmissionEntity, SubmissionStatus) -> Unit,
     onDeleteGroupSubmission: (Long) -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = ClassifyStrings.current
@@ -172,6 +175,11 @@ fun TasksActivitiesScreen(
                         containerColor = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                     )
+                    ClassifyRefreshButton(
+                        isRefreshing = uiState.isRefreshing,
+                        onClick = onRefresh,
+                        testTag = "tasks_refresh_btn",
+                    )
                 }
 
                 SegmentedPillBar(
@@ -199,11 +207,16 @@ fun TasksActivitiesScreen(
                     else -> uiState.tasks
                 }
 
-                LazyColumn(
+                ClassifyPullToRefreshBox(
+                    isRefreshing = uiState.isRefreshing,
+                    onRefresh = onRefresh,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
+                    LazyColumn(
+                        modifier = Modifier.fillMaxSize(),
+                        contentPadding = PaddingValues(horizontal = 18.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                    ) {
                     item(key = "tasks_hero_banner") {
                         val totalCount = uiState.tasks.size + uiState.groupSubmissions.size
                         val submittedCount = uiState.tasks.count { it.statusEnum == SubmissionStatus.DIKUMPULKAN } +
@@ -723,6 +736,7 @@ fun TasksActivitiesScreen(
             }
 
                     item { Spacer(modifier = Modifier.height(104.dp)) }
+                    }
                 }
             }
         }

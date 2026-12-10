@@ -64,6 +64,8 @@ import com.example.ui.MainTab
 import com.example.ui.StudentUiState
 import com.example.ui.components.CircularIconBadge
 import com.example.ui.components.ClassifyPastelCard
+import com.example.ui.components.ClassifyPullToRefreshBox
+import com.example.ui.components.ClassifyRefreshButton
 import com.example.ui.components.MetricTile
 import com.example.ui.components.PastelTone
 import com.example.ui.components.SectionHeaderRow
@@ -87,6 +89,7 @@ fun DashboardScreen(
     onOpenClassCash: () -> Unit,
     onOpenFeedback: () -> Unit,
     onToggleTaskComplete: (TaskEntity) -> Unit,
+    onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = ClassifyStrings.current
@@ -121,59 +124,69 @@ fun DashboardScreen(
             .background(tokens.pageBackgroundBrush),
         contentAlignment = Alignment.TopCenter,
     ) {
-        LazyColumn(
+        ClassifyPullToRefreshBox(
+            isRefreshing = uiState.isRefreshing,
+            onRefresh = onRefresh,
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 640.dp),
-            contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item(key = "dash_topbar") {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(start = 18.dp, end = 18.dp, top = 22.dp, bottom = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                item(key = "dash_topbar") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Text(
-                            text = strings.helloUser(uiState.prefs.userName),
-                            style = MaterialTheme.typography.displaySmall.copy(
-                                fontSize = 32.sp,
-                                lineHeight = 38.sp,
-                            ),
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onBackground,
-                        )
-                        val classPrefix = uiState.prefs.studentClass.takeIf { it.isNotBlank() }?.let { "$it • " } ?: ""
-                        Text(
-                            text = "$classPrefix${DateUtils.formatFullDate(DateUtils.todayKey(), lang)} • ${strings.weekLabel(parityText)}",
-                            style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
-                            fontWeight = FontWeight.Medium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        TopBarIconButton(
-                            icon = Icons.Outlined.Notifications,
-                            contentDescription = strings.remindersButtonDesc,
-                            onClick = onOpenReminders,
-                            testTag = "open_reminders_button",
-                            badgeCount = uiState.pendingTasks.size + uiState.pendingGroupCount,
-                        )
-                        TopBarIconButton(
-                            icon = Icons.Outlined.Settings,
-                            contentDescription = strings.settingsButtonDesc,
-                            onClick = onOpenSettings,
-                            testTag = "open_settings_button",
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = strings.helloUser(uiState.prefs.userName),
+                                style = MaterialTheme.typography.displaySmall.copy(
+                                    fontSize = 32.sp,
+                                    lineHeight = 38.sp,
+                                ),
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onBackground,
+                            )
+                            val classPrefix = uiState.prefs.studentClass.takeIf { it.isNotBlank() }?.let { "$it • " } ?: ""
+                            Text(
+                                text = "$classPrefix${DateUtils.formatFullDate(DateUtils.todayKey(), lang)} • ${strings.weekLabel(parityText)}",
+                                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 20.sp),
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ClassifyRefreshButton(
+                                isRefreshing = uiState.isRefreshing,
+                                onClick = onRefresh,
+                                testTag = "dashboard_refresh_btn",
+                            )
+                            TopBarIconButton(
+                                icon = Icons.Outlined.Notifications,
+                                contentDescription = strings.remindersButtonDesc,
+                                onClick = onOpenReminders,
+                                testTag = "open_reminders_button",
+                                badgeCount = uiState.pendingTasks.size + uiState.pendingGroupCount,
+                            )
+                            TopBarIconButton(
+                                icon = Icons.Outlined.Settings,
+                                contentDescription = strings.settingsButtonDesc,
+                                onClick = onOpenSettings,
+                                testTag = "open_settings_button",
+                            )
+                        }
                     }
                 }
-            }
 
             item(key = "day_switcher") {
                 SegmentedPillBar(
@@ -670,6 +683,7 @@ fun DashboardScreen(
             }
 
             item { Spacer(modifier = Modifier.height(104.dp)) }
+        }
         }
     }
 }
