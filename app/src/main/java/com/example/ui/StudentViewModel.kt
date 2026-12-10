@@ -204,17 +204,47 @@ data class StudentUiState(
     val gradeAverage: Double
         get() = if (grades.isEmpty()) 0.0 else grades.map { it.average }.average()
 
+    val allowanceTransactions: List<FinanceTxEntity>
+        get() = transactions.filter { it.category != "Uang Kas" && it.category != "Tabungan" }
+
+    val allowanceIncome: Long
+        get() = allowanceTransactions.filter { it.isIncome }.sumOf { it.amount }
+
+    val allowanceExpense: Long
+        get() = allowanceTransactions.filter { !it.isIncome }.sumOf { it.amount }
+
+    val allowanceBalance: Long
+        get() = allowanceIncome - allowanceExpense
+
     val walletBalance: Long
-        get() = transactions.sumOf { if (it.isIncome) it.amount else -it.amount }
+        get() = allowanceBalance
 
     val totalIncome: Long
-        get() = transactions.filter { it.isIncome }.sumOf { it.amount }
+        get() = allowanceIncome
 
     val totalExpense: Long
-        get() = transactions.filter { !it.isIncome }.sumOf { it.amount }
+        get() = allowanceExpense
+
+    val classCashTransactions: List<FinanceTxEntity>
+        get() = transactions.filter { it.category == "Uang Kas" }
+
+    val studentCashPaidTotal: Long
+        get() = classCashTransactions.sumOf { it.amount }
 
     val classCashTotal: Long
         get() = prefs.classCashTotal
+
+    val classCashBalance: Long
+        get() = if (classCashTotal > 0L) classCashTotal else studentCashPaidTotal
+
+    val savingsBalance: Long
+        get() = savingsGoals.sumOf { it.savedAmount }
+
+    val savingsTargetTotal: Long
+        get() = savingsGoals.sumOf { it.targetAmount }
+
+    val savingsRemainingTotal: Long
+        get() = (savingsTargetTotal - savingsBalance).coerceAtLeast(0L)
 
     val pendingTasks: List<TaskWithSubtasks>
         get() = tasks.filter { !it.task.isCompleted }
@@ -905,7 +935,9 @@ class StudentViewModel(
                     })
                 }
             })
-            put("walletBalance", state.walletBalance)
+            put("walletBalance", state.allowanceBalance)
+            put("classCashBalance", state.classCashBalance)
+            put("savingsBalance", state.savingsBalance)
         }
         return root.toString(2)
     }

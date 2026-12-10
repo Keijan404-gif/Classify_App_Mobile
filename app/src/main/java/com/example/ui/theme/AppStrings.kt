@@ -330,6 +330,11 @@ interface AppStrings {
     val recordBtn: String
     val goalBtn: String
     val allowanceBalance: String
+    val classCashBalanceLabel: String
+    val myPaidCashLabel: String
+    val savingsBalanceLabel: String
+    val savingsTargetTotalLabel: String
+    val savingsRemainingLabel: String
     val incomeLabel: String
     val expenseLabel: String
     val finTabAllowance: String
@@ -739,6 +744,11 @@ private object IndonesianStrings : AppStrings {
     override val recordBtn = "Catat"
     override val goalBtn = "Target"
     override val allowanceBalance = "Saldo Uang Jajan"
+    override val classCashBalanceLabel = "Saldo Uang Kas"
+    override val myPaidCashLabel = "Kas Saya Terbayar"
+    override val savingsBalanceLabel = "Saldo Tabungan"
+    override val savingsTargetTotalLabel = "Total Target"
+    override val savingsRemainingLabel = "Sisa Target"
     override val incomeLabel = "Pemasukan"
     override val expenseLabel = "Pengeluaran"
     override val finTabAllowance = "Uang Jajan"
@@ -1146,6 +1156,11 @@ private object EnglishStrings : AppStrings {
     override val recordBtn = "Record"
     override val goalBtn = "Goal"
     override val allowanceBalance = "Allowance Balance"
+    override val classCashBalanceLabel = "Class Cash Balance"
+    override val myPaidCashLabel = "My Paid Cash"
+    override val savingsBalanceLabel = "Savings Balance"
+    override val savingsTargetTotalLabel = "Total Target"
+    override val savingsRemainingLabel = "Remaining"
     override val incomeLabel = "Income"
     override val expenseLabel = "Expenses"
     override val finTabAllowance = "Allowance"

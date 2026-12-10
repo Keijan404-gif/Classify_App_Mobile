@@ -163,12 +163,17 @@ fun FinanceScreen(
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    item(key = "fin_hero") {
-                        ClassifyPastelCard(tone = PastelTone.PRIMARY_PASTEL) {
+                    when (activeSubTab) {
+                0 -> {
+                    item(key = "fin_hero_allowance") {
+                        ClassifyPastelCard(
+                            tone = PastelTone.PRIMARY_PASTEL,
+                            modifier = Modifier.testTag("finance_hero_allowance"),
+                        ) {
                             Text(strings.allowanceBalance, style = MaterialTheme.typography.labelLarge, color = heroSub)
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = DateUtils.formatRupiah(uiState.walletBalance),
+                                text = DateUtils.formatRupiah(uiState.allowanceBalance),
                                 style = MaterialTheme.typography.displaySmall.merge(MonoCodeStyle.copy(fontSize = MaterialTheme.typography.displaySmall.fontSize)),
                                 fontWeight = FontWeight.Bold,
                                 color = heroInk,
@@ -181,7 +186,7 @@ fun FinanceScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(strings.incomeLabel, style = MaterialTheme.typography.labelSmall, color = heroSub)
                                     Text(
-                                        DateUtils.formatRupiah(uiState.totalIncome),
+                                        DateUtils.formatRupiah(uiState.allowanceIncome),
                                         style = MaterialTheme.typography.titleMedium.merge(MonoCodeStyle),
                                         fontWeight = FontWeight.Bold,
                                         color = tokens.successInk,
@@ -190,7 +195,7 @@ fun FinanceScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(strings.expenseLabel, style = MaterialTheme.typography.labelSmall, color = heroSub)
                                     Text(
-                                        DateUtils.formatRupiah(uiState.totalExpense),
+                                        DateUtils.formatRupiah(uiState.allowanceExpense),
                                         style = MaterialTheme.typography.titleMedium.merge(MonoCodeStyle),
                                         fontWeight = FontWeight.Bold,
                                         color = heroInk,
@@ -200,38 +205,48 @@ fun FinanceScreen(
                         }
                     }
 
-                    when (activeSubTab) {
-                0 -> {
                     item { SectionHeaderRow(title = strings.txHistoryHeader) }
-                    items(uiState.transactions, key = { "tx_${it.id}" }) { tx ->
-                        StudentCard {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                CircularIconBadge(
-                                    icon = if (tx.isIncome) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward,
-                                    tint = if (tx.isIncome) tokens.successInk else tokens.dangerInk,
-                                    containerColor = if (tx.isIncome) tokens.successBg else tokens.dangerBg,
-                                    size = 40.dp,
-                                )
-                                Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(horizontal = 12.dp),
-                                ) {
-                                    Text(tx.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("${tx.category} • ${DateUtils.formatFullDate(tx.dateKey, lang)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
+                    if (uiState.allowanceTransactions.isEmpty()) {
+                        item {
+                            StudentCard {
                                 Text(
-                                    text = (if (tx.isIncome) "+ " else "- ") + DateUtils.formatRupiah(tx.amount),
-                                    style = MonoCodeStyle,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (tx.isIncome) tokens.successInk else tokens.dangerInk,
+                                    text = strings.emptyNoData,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
-                                if (tx.sourceId == null) {
-                                    IconButton(onClick = { onDeleteTransaction(tx.id) }) {
-                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = strings.delete, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    } else {
+                        items(uiState.allowanceTransactions, key = { "tx_${it.id}" }) { tx ->
+                            StudentCard {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    CircularIconBadge(
+                                        icon = if (tx.isIncome) Icons.Outlined.ArrowDownward else Icons.Outlined.ArrowUpward,
+                                        tint = if (tx.isIncome) tokens.successInk else tokens.dangerInk,
+                                        containerColor = if (tx.isIncome) tokens.successBg else tokens.dangerBg,
+                                        size = 40.dp,
+                                    )
+                                    Column(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .padding(horizontal = 12.dp),
+                                    ) {
+                                        Text(tx.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                                        Text("${tx.category} • ${DateUtils.formatFullDate(tx.dateKey, lang)}", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    Text(
+                                        text = (if (tx.isIncome) "+ " else "- ") + DateUtils.formatRupiah(tx.amount),
+                                        style = MonoCodeStyle,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (tx.isIncome) tokens.successInk else tokens.dangerInk,
+                                    )
+                                    if (tx.sourceId == null) {
+                                        IconButton(onClick = { onDeleteTransaction(tx.id) }) {
+                                            Icon(Icons.Outlined.DeleteOutline, contentDescription = strings.delete, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                        }
                                     }
                                 }
                             }
@@ -240,6 +255,55 @@ fun FinanceScreen(
                 }
 
                 1 -> {
+                    item(key = "fin_hero_cash") {
+                        ClassifyPastelCard(
+                            tone = PastelTone.SECONDARY_PASTEL,
+                            modifier = Modifier.testTag("finance_hero_cash"),
+                        ) {
+                            Text(strings.classCashBalanceLabel, style = MaterialTheme.typography.labelLarge, color = heroSub)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = DateUtils.formatRupiah(uiState.classCashBalance),
+                                style = MaterialTheme.typography.displaySmall.merge(MonoCodeStyle.copy(fontSize = MaterialTheme.typography.displaySmall.fontSize)),
+                                fontWeight = FontWeight.Bold,
+                                color = heroInk,
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(strings.myPaidCashLabel, style = MaterialTheme.typography.labelSmall, color = heroSub)
+                                    Text(
+                                        DateUtils.formatRupiah(uiState.studentCashPaidTotal),
+                                        style = MaterialTheme.typography.titleMedium.merge(MonoCodeStyle),
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.successInk,
+                                    )
+                                }
+                                Column(modifier = Modifier.weight(1f)) {
+                                    val hasPlan = uiState.prefs.tomorrowCashPlanAmount > 0L
+                                    Text(
+                                        text = if (hasPlan) strings.tomorrowCashPlannedSub else strings.weeklyCashScheduleTitle,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = heroSub,
+                                    )
+                                    Text(
+                                        text = if (hasPlan) {
+                                            DateUtils.formatRupiah(uiState.prefs.tomorrowCashPlanAmount)
+                                        } else {
+                                            strings.weeklyCashAmountPerWeek
+                                        },
+                                        style = MaterialTheme.typography.titleMedium.merge(MonoCodeStyle),
+                                        fontWeight = FontWeight.Bold,
+                                        color = heroInk,
+                                    )
+                                }
+                            }
+                        }
+                    }
+
                     item(key = "cash_weekly_summary") {
                         StudentCard {
                             Row(
@@ -279,7 +343,7 @@ fun FinanceScreen(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
-                                        text = DateUtils.formatRupiah(uiState.classCashTotal),
+                                        text = DateUtils.formatRupiah(uiState.classCashBalance),
                                         style = MonoCodeStyle,
                                         fontWeight = FontWeight.Bold,
                                         color = tokens.successInk,
@@ -455,7 +519,7 @@ fun FinanceScreen(
                         }
                     }
 
-                    val kasHistory = uiState.transactions.filter { it.category == "Uang Kas" }
+                    val kasHistory = uiState.classCashTransactions
                     item { SectionHeaderRow(title = strings.cashHistoryHeader) }
                     if (kasHistory.isEmpty()) {
                         item {
@@ -499,60 +563,112 @@ fun FinanceScreen(
                 }
 
                 2 -> {
-                    item { SectionHeaderRow(title = strings.savingsGoalHeader) }
-                    items(uiState.savingsGoals, key = { "goal_${it.id}" }) { goal ->
-                        val progress = if (goal.targetAmount > 0) (goal.savedAmount.toFloat() / goal.targetAmount.toFloat()).coerceIn(0f, 1f) else 0f
-                        StudentCard {
+                    item(key = "fin_hero_savings") {
+                        ClassifyPastelCard(
+                            tone = PastelTone.PRIMARY_PASTEL,
+                            modifier = Modifier.testTag("finance_hero_savings"),
+                        ) {
+                            Text(strings.savingsBalanceLabel, style = MaterialTheme.typography.labelLarge, color = heroSub)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = DateUtils.formatRupiah(uiState.savingsBalance),
+                                style = MaterialTheme.typography.displaySmall.merge(MonoCodeStyle.copy(fontSize = MaterialTheme.typography.displaySmall.fontSize)),
+                                fontWeight = FontWeight.Bold,
+                                color = heroInk,
+                            )
+                            Spacer(modifier = Modifier.height(12.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
                             ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    modifier = Modifier.weight(1f),
-                                ) {
-                                    CircularIconBadge(
-                                        icon = Icons.Outlined.Savings,
-                                        tint = tokens.warningInk,
-                                        containerColor = tokens.warningBg,
-                                        size = 42.dp,
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(strings.savingsTargetTotalLabel, style = MaterialTheme.typography.labelSmall, color = heroSub)
+                                    Text(
+                                        DateUtils.formatRupiah(uiState.savingsTargetTotal),
+                                        style = MaterialTheme.typography.titleMedium.merge(MonoCodeStyle),
+                                        fontWeight = FontWeight.Bold,
+                                        color = heroInk,
                                     )
-                                    Column {
-                                        Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                                        Text(
-                                            "${DateUtils.formatRupiah(goal.savedAmount)} / ${DateUtils.formatRupiah(goal.targetAmount)}",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        )
-                                    }
                                 }
-                                IconButton(onClick = { onDeleteSavingsGoal(goal.id) }) {
-                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = strings.delete, tint = tokens.dangerInk)
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(strings.savingsRemainingLabel, style = MaterialTheme.typography.labelSmall, color = heroSub)
+                                    Text(
+                                        DateUtils.formatRupiah(uiState.savingsRemainingTotal),
+                                        style = MaterialTheme.typography.titleMedium.merge(MonoCodeStyle),
+                                        fontWeight = FontWeight.Bold,
+                                        color = tokens.successInk,
+                                    )
                                 }
                             }
-                            Spacer(modifier = Modifier.height(10.dp))
-                            LinearProgressIndicator(
-                                progress = { progress },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                                    .clip(RoundedCornerShape(9999.dp)),
-                            )
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(strings.progressAchieved((progress * 100).toInt()), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
-                                Button(
-                                    onClick = { depositTarget = goal },
-                                    shape = RoundedCornerShape(9999.dp),
-                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                        }
+                    }
+
+                    item { SectionHeaderRow(title = strings.savingsGoalHeader) }
+                    if (uiState.savingsGoals.isEmpty()) {
+                        item {
+                            StudentCard {
+                                Text(
+                                    text = strings.emptyNoData,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    } else {
+                        items(uiState.savingsGoals, key = { "goal_${it.id}" }) { goal ->
+                            val progress = if (goal.targetAmount > 0) (goal.savedAmount.toFloat() / goal.targetAmount.toFloat()).coerceIn(0f, 1f) else 0f
+                            StudentCard {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(strings.depositBtn)
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        modifier = Modifier.weight(1f),
+                                    ) {
+                                        CircularIconBadge(
+                                            icon = Icons.Outlined.Savings,
+                                            tint = tokens.warningInk,
+                                            containerColor = tokens.warningBg,
+                                            size = 42.dp,
+                                        )
+                                        Column {
+                                            Text(goal.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                                            Text(
+                                                "${DateUtils.formatRupiah(goal.savedAmount)} / ${DateUtils.formatRupiah(goal.targetAmount)}",
+                                                style = MaterialTheme.typography.bodyMedium,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            )
+                                        }
+                                    }
+                                    IconButton(onClick = { onDeleteSavingsGoal(goal.id) }) {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = strings.delete, tint = tokens.dangerInk)
+                                    }
+                                }
+                                Spacer(modifier = Modifier.height(10.dp))
+                                LinearProgressIndicator(
+                                    progress = { progress },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(9999.dp)),
+                                )
+                                Spacer(modifier = Modifier.height(10.dp))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(strings.progressAchieved((progress * 100).toInt()), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold)
+                                    Button(
+                                        onClick = { depositTarget = goal },
+                                        shape = RoundedCornerShape(9999.dp),
+                                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                    ) {
+                                        Text(strings.depositBtn)
+                                    }
                                 }
                             }
                         }
