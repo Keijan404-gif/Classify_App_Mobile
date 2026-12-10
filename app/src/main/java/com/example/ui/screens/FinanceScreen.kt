@@ -229,8 +229,10 @@ fun FinanceScreen(
                                     fontWeight = FontWeight.Bold,
                                     color = if (tx.isIncome) tokens.successInk else tokens.dangerInk,
                                 )
-                                IconButton(onClick = { onDeleteTransaction(tx.id) }) {
-                                    Icon(Icons.Outlined.DeleteOutline, contentDescription = strings.delete, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                if (tx.sourceId == null) {
+                                    IconButton(onClick = { onDeleteTransaction(tx.id) }) {
+                                        Icon(Icons.Outlined.DeleteOutline, contentDescription = strings.delete, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             }
                         }
@@ -272,12 +274,12 @@ fun FinanceScreen(
                                 }
                                 Column(horizontalAlignment = Alignment.End) {
                                     Text(
-                                        text = strings.totalPaidCashLabel,
+                                        text = strings.classCashTotalLabel,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
-                                        text = DateUtils.formatRupiah(uiState.paidClassCashTotal),
+                                        text = DateUtils.formatRupiah(uiState.classCashTotal),
                                         style = MonoCodeStyle,
                                         fontWeight = FontWeight.Bold,
                                         color = tokens.successInk,
@@ -479,13 +481,15 @@ fun FinanceScreen(
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(DateUtils.formatRupiah(tx.amount), style = MonoCodeStyle, fontWeight = FontWeight.Bold, color = tokens.successInk)
-                                        IconButton(onClick = { onDeleteTransaction(tx.id) }) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.DeleteOutline,
-                                                contentDescription = strings.delete,
-                                                tint = heroSub,
-                                                modifier = Modifier.size(18.dp),
-                                            )
+                                        if (tx.sourceId == null) {
+                                            IconButton(onClick = { onDeleteTransaction(tx.id) }) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.DeleteOutline,
+                                                    contentDescription = strings.delete,
+                                                    tint = heroSub,
+                                                    modifier = Modifier.size(18.dp),
+                                                )
+                                            }
                                         }
                                     }
                                 }

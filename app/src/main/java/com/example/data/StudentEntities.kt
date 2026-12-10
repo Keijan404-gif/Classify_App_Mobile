@@ -103,6 +103,7 @@ data class DayPrepEntity(
     val entryTime: String,
     val breakTimes: String,
     val bagChecklist: String,
+    val sourceId: String? = null,
 )
 
 @Entity(tableName = "grades")
@@ -196,9 +197,13 @@ data class ExtracurricularEntity(
     val timeRange: String,
     val location: String,
     val coach: String = "",
+    val dateKey: String? = null,
 )
 
-@Entity(tableName = "finance_transactions")
+@Entity(
+    tableName = "finance_transactions",
+    indices = [Index(value = ["sourceId"], unique = true)],
+)
 data class FinanceTxEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0L,
     val title: String,
@@ -206,6 +211,7 @@ data class FinanceTxEntity(
     val isIncome: Boolean,
     val category: String,
     val dateKey: String,
+    val sourceId: String? = null,
 )
 
 @Entity(tableName = "cash_dues")

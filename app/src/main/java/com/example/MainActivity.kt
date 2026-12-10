@@ -42,6 +42,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.StudentDatabase
 import com.example.data.StudentRepository
+import com.example.data.SupabaseSessionStore
 import com.example.data.UserPreferencesRepository
 import com.example.ui.MainTab
 import com.example.ui.StudentViewModel
@@ -92,7 +93,7 @@ fun StudentAppRoot() {
         factory = remember(context) {
             val db = StudentDatabase.getInstance(context)
             StudentViewModel.Factory(
-                repo = StudentRepository(db.studentDao()),
+                repo = StudentRepository(db.studentDao(), SupabaseSessionStore(context)),
                 prefsRepo = UserPreferencesRepository(context),
             )
         },
@@ -132,7 +133,7 @@ fun StudentAppRoot() {
             }
 
             val rootStage = when {
-                showLaunchSplash -> RootStage.SPLASH
+                showLaunchSplash || !uiState.supabaseStartupChecked -> RootStage.SPLASH
                 uiState.prefs.isLoggedIn -> RootStage.MAIN
                 !uiState.prefs.hasSeenWelcome -> RootStage.WELCOME
                 else -> RootStage.AUTH

@@ -98,11 +98,14 @@ fun DashboardScreen(
     val todayDay = DateUtils.todaySchoolDay()
     val tomorrowDay = DateUtils.tomorrowSchoolDay(uiState.prefs.includeSaturdaySchool)
     val activeDay = if (dayModeIndex == 0) todayDay else tomorrowDay
+    val activeDateKey = if (dayModeIndex == 0) DateUtils.todayKey() else DateUtils.tomorrowKey()
     val dayLessons = uiState.scheduleForDay(activeDay)
 
     val weekTasks = uiState.pendingTasks.filter { DateUtils.daysUntil(it.task.dueDateKey) in 0..7 }
     val nearestExam = uiState.exams.firstOrNull { DateUtils.daysUntil(it.dateKey) >= 0 }
-    val todayEkskul = uiState.extracurriculars.filter { it.dayOfWeek == activeDay }
+    val todayEkskul = uiState.extracurriculars.filter { item ->
+        item.dateKey?.let { it == activeDateKey } ?: (item.dayOfWeek == activeDay)
+    }
 
     val heroInk = pastelCardTitleColor()
     val heroSub = pastelCardSubtitleColor()
@@ -224,7 +227,7 @@ fun DashboardScreen(
                             )
                             Spacer(modifier = Modifier.height(2.dp))
                             Text(
-                                text = if (animPrep != null) {
+                                text = if (animPrep != null && (animPrep.entryTime.isNotBlank() || animPrep.breakTimes.isNotBlank())) {
                                     strings.entryBreakFormat(
                                         DateUtils.formatTimeForDisplay(animPrep.entryTime, uiState.prefs.use24HourFormat),
                                         animPrep.breakTimes,
@@ -598,6 +601,8 @@ fun DashboardScreen(
                 }
                 val shownEkskul = if (todayEkskul.isNotEmpty()) todayEkskul else uiState.extracurriculars.take(2)
                 items(shownEkskul, key = { "dash_ekskul_${it.id}" }) { eks ->
+                    val eventDateLabel = eks.dateKey?.let { DateUtils.formatFullDate(it, lang) }
+                        ?: DateUtils.dayName(eks.dayOfWeek, lang)
                     ClassifyPastelCard(tone = PastelTone.SECONDARY_PASTEL) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -612,7 +617,9 @@ fun DashboardScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(eks.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, color = heroInk)
                                 Text(
-                                    "${DateUtils.dayName(eks.dayOfWeek, lang)} • ${eks.timeRange} • ${eks.location}",
+                                    listOf(eventDateLabel, eks.timeRange, eks.location)
+                                        .filter { it.isNotBlank() }
+                                        .joinToString(" • "),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = heroSub,
                                 )

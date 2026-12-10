@@ -249,6 +249,12 @@ fun TasksActivitiesScreen(
                 3 -> {
                     item { SectionHeaderRow(title = strings.extracurricularHeader) }
                     items(uiState.extracurriculars, key = { "ekskul_${it.id}" }) { eks ->
+                        val eventDateLabel = eks.dateKey?.let { DateUtils.formatFullDate(it, lang) }
+                            ?: DateUtils.dayName(eks.dayOfWeek, lang)
+                        val eventDetails = listOf(
+                            eks.location,
+                            eks.coach.takeIf { it.isNotBlank() }?.let { strings.coachPrefix(it) }.orEmpty(),
+                        ).filter { it.isNotBlank() }.joinToString(" • ")
                         ClassifyPastelCard(tone = PastelTone.SECONDARY_PASTEL) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
@@ -273,16 +279,18 @@ fun TasksActivitiesScreen(
                                         color = heroInk,
                                     )
                                     Text(
-                                        text = "${DateUtils.dayName(eks.dayOfWeek, lang)} • ${eks.timeRange}",
+                                        text = "$eventDateLabel • ${eks.timeRange}",
                                         style = MaterialTheme.typography.bodyMedium,
                                         color = tokens.successInk,
                                         fontWeight = FontWeight.SemiBold,
                                     )
-                                    Text(
-                                        text = "${eks.location} • ${strings.coachPrefix(eks.coach.ifEmpty { "-" })}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = heroSub,
-                                    )
+                                    if (eventDetails.isNotEmpty()) {
+                                        Text(
+                                            text = eventDetails,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = heroSub,
+                                        )
+                                    }
                                 }
                             }
                         }

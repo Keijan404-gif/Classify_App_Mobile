@@ -4,14 +4,27 @@ import android.util.Patterns
 import com.example.ui.theme.AppLanguage
 import com.example.ui.theme.AppStrings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.CancellationException
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.UUID
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.PBEKeySpec
 
 sealed interface AuthResult {
-    data class Success(val firstName: String, val studentClass: String, val email: String) : AuthResult
+    data class Success(
+        val firstName: String,
+        val studentClass: String,
+        val email: String,
+        val classCashTotal: Long = 0L,
+    ) : AuthResult
     data class Error(val message: String) : AuthResult
+}
+
+sealed interface SupabaseStartupSyncResult {
+    data class Synced(val classCashTotal: Long) : SupabaseStartupSyncResult
+    data object NeedsSignIn : SupabaseStartupSyncResult
+    data object Unavailable : SupabaseStartupSyncResult
 }
 
 sealed interface HolidaySyncResult {
@@ -30,7 +43,12 @@ sealed interface FeedbackSubmitResult {
     data class Error(val message: String) : FeedbackSubmitResult
 }
 
-class StudentRepository(private val dao: StudentDao) {
+class StudentRepository internal constructor(
+    private val dao: StudentDao,
+    sessionStore: SupabaseSessionStore,
+) {
+    private val supabaseStudentApi = SupabaseStudentApi(sessionStore)
+
     val scheduleItems: Flow<List<ScheduleItemEntity>> = dao.observeSchedule()
     val dayPreps: Flow<List<DayPrepEntity>> = dao.observeDayPreps()
     val grades: Flow<List<GradeEntity>> = dao.observeGrades()
@@ -52,6 +70,43 @@ class StudentRepository(private val dao: StudentDao) {
 
     suspend fun upsertDayPrep(prep: DayPrepEntity) = dao.upsertDayPrep(prep)
     suspend fun upsertExam(exam: ExamEntity) = dao.upsertExam(exam)
+
+    suspend fun syncSupabaseWorkspace(email: String): SupabaseStartupSyncResult {
+        return try {
+            val signIn = supabaseStudentApi.refreshAndLoadWorkspace(email)
+            val workspace = signIn.workspace
+            if (workspace.fullName.isBlank()) return SupabaseStartupSyncResult.NeedsSignIn
+            dao.replaceSchoolData(
+                schedules = workspace.schedules,
+                exams = workspace.exams,
+                grades = workspace.grades,
+                attendance = workspace.attendance,
+                tasks = workspace.tasks,
+                dayPreps = workspace.dayPreps,
+                extracurriculars = workspace.extracurriculars,
+                agendaEvents = workspace.agendaEvents,
+                payments = workspace.payments,
+            )
+            supabaseStudentApi.saveRefreshToken(signIn.refreshToken)
+            SupabaseStartupSyncResult.Synced(workspace.classCashTotal)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: SupabaseSessionMissingException) {
+            SupabaseStartupSyncResult.NeedsSignIn
+        } catch (_: SupabaseSessionExpiredException) {
+            SupabaseStartupSyncResult.NeedsSignIn
+        } catch (error: SupabaseStudentApiException) {
+            if (error.statusCode in 400..499 || error.errorCode in setOf("P0001", "42501")) {
+                SupabaseStartupSyncResult.NeedsSignIn
+            } else {
+                SupabaseStartupSyncResult.Unavailable
+            }
+        } catch (_: Exception) {
+            SupabaseStartupSyncResult.Unavailable
+        }
+    }
+
+    suspend fun clearSupabaseSession() = supabaseStudentApi.clearSession()
 
     // Tasks
     suspend fun toggleTaskComplete(task: TaskEntity) {
@@ -82,8 +137,16 @@ class StudentRepository(private val dao: StudentDao) {
     suspend fun payCashDue(due: CashDueEntity) {
         if (due.isPaid) return
         val today = DateUtils.todayKey()
-        dao.upsertCashDue(due.copy(isPaid = true, paidDateKey = today))
-        dao.insertFinanceTx(
+        val payment = if (SupabaseConfig.isConfigured) {
+            val requestId = UUID.nameUUIDFromBytes(
+                "classify-cash-due:${due.id}:${due.label}:${due.amount}".toByteArray(Charsets.UTF_8),
+            ).toString()
+            supabaseStudentApi.registerCashPayment(
+                amount = due.amount,
+                note = "Bayar ${due.label}",
+                requestId = requestId,
+            )
+        } else {
             FinanceTxEntity(
                 title = "Bayar ${due.label}",
                 amount = due.amount,
@@ -91,21 +154,31 @@ class StudentRepository(private val dao: StudentDao) {
                 category = "Uang Kas",
                 dateKey = today,
             )
-        )
+        }
+        dao.upsertCashDue(due.copy(isPaid = true, paidDateKey = today))
+        dao.insertFinanceTx(payment)
     }
 
     suspend fun payCustomClassCash(amount: Long, note: String) {
         if (amount <= 0L) return
         val today = DateUtils.todayKey()
-        dao.insertFinanceTx(
+        val title = note.trim().ifEmpty { "Bayar Uang Kas Kelas" }
+        val payment = if (SupabaseConfig.isConfigured) {
+            supabaseStudentApi.registerCashPayment(
+                amount = amount,
+                note = title,
+                requestId = UUID.randomUUID().toString(),
+            )
+        } else {
             FinanceTxEntity(
-                title = note.trim().ifEmpty { "Bayar Uang Kas Kelas" },
+                title = title,
                 amount = amount,
                 isIncome = false,
                 category = "Uang Kas",
                 dateKey = today,
             )
-        )
+        }
+        dao.insertFinanceTx(payment)
     }
 
     // Validated User Feedback
@@ -223,6 +296,54 @@ class StudentRepository(private val dao: StudentDao) {
         confirmPassword: String,
         strings: AppStrings,
     ): AuthResult {
+        if (SupabaseConfig.isConfigured) {
+            val cleanEmail = email.trim()
+            if (cleanEmail.isEmpty()) return AuthResult.Error(strings.authErrEmailRequired)
+            if (!isValidEmail(cleanEmail)) return AuthResult.Error(strings.authErrEmailInvalid)
+            if (password.isEmpty()) return AuthResult.Error(strings.authErrPasswordRequired)
+
+            return try {
+                val signIn = supabaseStudentApi.signInAndLoadWorkspace(cleanEmail, password)
+                val workspace = signIn.workspace
+                if (workspace.fullName.isBlank()) {
+                    return AuthResult.Error(strings.authSupabaseProfileMissing)
+                }
+                dao.replaceSchoolData(
+                    schedules = workspace.schedules,
+                    exams = workspace.exams,
+                    grades = workspace.grades,
+                    attendance = workspace.attendance,
+                    tasks = workspace.tasks,
+                    dayPreps = workspace.dayPreps,
+                    extracurriculars = workspace.extracurriculars,
+                    agendaEvents = workspace.agendaEvents,
+                    payments = workspace.payments,
+                )
+                supabaseStudentApi.saveRefreshToken(signIn.refreshToken)
+                AuthResult.Success(
+                    firstName = extractFirstName(workspace.fullName),
+                    studentClass = workspace.className,
+                    email = workspace.email,
+                    classCashTotal = workspace.classCashTotal,
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: SupabaseStudentApiException) {
+                val message = when {
+                    error.errorCode == "invalid_credentials" ||
+                        (error.statusCode == 400 && error.serverMessage.contains("credentials", ignoreCase = true)) ->
+                        strings.authErrWrongPassword
+                    error.errorCode == "student_profile_not_found" || error.errorCode == "P0001" ->
+                        strings.authSupabaseProfileMissing
+                    error.errorCode == "42501" -> strings.authSupabaseAccessDenied
+                    else -> strings.authSupabaseSyncFailed
+                }
+                AuthResult.Error(message)
+            } catch (_: Exception) {
+                AuthResult.Error(strings.authSupabaseSyncFailed)
+            }
+        }
+
         val cleanName = studentName.trim()
         val cleanClass = studentClass.trim()
         val cleanEmail = email.trim()

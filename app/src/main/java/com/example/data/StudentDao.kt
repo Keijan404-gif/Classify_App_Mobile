@@ -20,17 +20,26 @@ interface StudentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertScheduleItems(items: List<ScheduleItemEntity>)
 
+    @Query("DELETE FROM schedule_items")
+    suspend fun deleteAllScheduleItems()
+
     @Query("DELETE FROM schedule_items WHERE id = :id")
     suspend fun deleteScheduleItem(id: Long)
 
     @Query("SELECT * FROM day_prep ORDER BY dayOfWeek ASC")
     fun observeDayPreps(): Flow<List<DayPrepEntity>>
 
+    @Query("SELECT * FROM day_prep ORDER BY dayOfWeek ASC")
+    suspend fun getAllDayPrepsOnce(): List<DayPrepEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertDayPrep(prep: DayPrepEntity)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertDayPreps(preps: List<DayPrepEntity>)
+
+    @Query("DELETE FROM day_prep")
+    suspend fun deleteAllDayPreps()
 
     // Grades
     @Query("SELECT * FROM grades ORDER BY subject ASC")
@@ -41,6 +50,9 @@ interface StudentDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertGrades(grades: List<GradeEntity>)
+
+    @Query("DELETE FROM grades")
+    suspend fun deleteAllGrades()
 
     @Query("DELETE FROM grades WHERE id = :id")
     suspend fun deleteGrade(id: Long)
@@ -54,6 +66,9 @@ interface StudentDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertExams(exams: List<ExamEntity>)
+
+    @Query("DELETE FROM exams")
+    suspend fun deleteAllExams()
 
     @Query("DELETE FROM exams WHERE id = :id")
     suspend fun deleteExam(id: Long)
@@ -71,6 +86,9 @@ interface StudentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAcademicEvents(events: List<AcademicEventEntity>)
 
+    @Query("DELETE FROM academic_events")
+    suspend fun deleteAllAcademicEvents()
+
     @Query("DELETE FROM academic_events WHERE id = :id")
     suspend fun deleteAcademicEvent(id: Long)
 
@@ -84,6 +102,9 @@ interface StudentDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAttendanceList(entries: List<AttendanceEntity>)
 
+    @Query("DELETE FROM attendance")
+    suspend fun deleteAllAttendance()
+
     // Tasks & Subtasks
     @Transaction
     @Query("SELECT * FROM tasks ORDER BY isCompleted ASC, dueDateKey ASC, dueTime ASC, id DESC")
@@ -91,6 +112,12 @@ interface StudentDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTask(task: TaskEntity): Long
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTasks(tasks: List<TaskEntity>)
+
+    @Query("DELETE FROM tasks")
+    suspend fun deleteAllTasks()
 
     @Update
     suspend fun updateTask(task: TaskEntity)
@@ -129,8 +156,11 @@ interface StudentDao {
     @Query("SELECT COUNT(*) FROM group_submissions")
     suspend fun getGroupSubmissionCount(): Int
 
+    @Query("SELECT * FROM group_submissions")
+    suspend fun getAllGroupSubmissionsOnce(): List<GroupSubmissionEntity>
+
     // Extracurriculars
-    @Query("SELECT * FROM extracurriculars ORDER BY dayOfWeek ASC")
+    @Query("SELECT * FROM extracurriculars ORDER BY CASE WHEN dateKey IS NULL THEN 1 ELSE 0 END ASC, dateKey ASC, dayOfWeek ASC")
     fun observeExtracurriculars(): Flow<List<ExtracurricularEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
@@ -141,6 +171,9 @@ interface StudentDao {
 
     @Query("DELETE FROM extracurriculars WHERE id = :id")
     suspend fun deleteExtracurricular(id: Long)
+
+    @Query("DELETE FROM extracurriculars")
+    suspend fun deleteAllExtracurriculars()
 
     // Finance, Cash Dues, Savings
     @Query("SELECT * FROM finance_transactions ORDER BY dateKey DESC, id DESC")
@@ -157,6 +190,9 @@ interface StudentDao {
 
     @Query("DELETE FROM finance_transactions")
     suspend fun deleteAllFinanceTx()
+
+    @Query("DELETE FROM finance_transactions WHERE category = 'Uang Kas'")
+    suspend fun deleteAllClassCashTransactions()
 
     @Query("SELECT * FROM cash_dues ORDER BY id ASC")
     fun observeCashDues(): Flow<List<CashDueEntity>>
@@ -284,6 +320,77 @@ interface StudentDao {
 
     @Query("DELETE FROM user_feedback")
     suspend fun deleteAllFeedback()
+
+    @Transaction
+    suspend fun replaceSchoolData(
+        schedules: List<ScheduleItemEntity>,
+        exams: List<ExamEntity>,
+        grades: List<GradeEntity>,
+        attendance: List<AttendanceEntity>,
+        tasks: List<TaskEntity>,
+        dayPreps: List<DayPrepEntity>,
+        extracurriculars: List<ExtracurricularEntity>,
+        agendaEvents: List<AcademicEventEntity>,
+        payments: List<FinanceTxEntity>,
+    ) {
+        deleteAllScheduleItems()
+        insertScheduleItems(schedules)
+        deleteAllExams()
+        insertExams(exams)
+        deleteAllGrades()
+        insertGrades(grades)
+        deleteAllAttendance()
+        insertAttendanceList(attendance)
+        deleteAllTasks()
+        insertTasks(tasks)
+        deleteAllExtracurriculars()
+        insertExtracurriculars(extracurriculars)
+        val defaultGroupSubmissions = StudentDatabase.defaultGroupSubmissions()
+        val customGroupSubmissions = getAllGroupSubmissionsOnce().filterNot { current ->
+            defaultGroupSubmissions.any { sample ->
+                current.subject == sample.subject &&
+                    current.taskTitle == sample.taskTitle &&
+                    current.description == sample.description &&
+                    current.groupName == sample.groupName &&
+                    current.members == sample.members
+            }
+        }
+        deleteAllGroupSubmissions()
+        insertGroupSubmissions(customGroupSubmissions)
+        val seedPreps = StudentDatabase.defaultDayPreps().toSet()
+        val currentPreps = getAllDayPrepsOnce()
+        val localCustomPreps = currentPreps.filter { prep ->
+            prep.sourceId == null && prep !in seedPreps
+        }
+        val currentPrepsByDay = currentPreps.associateBy(DayPrepEntity::dayOfWeek)
+        val remoteByDay = dayPreps.associateBy(DayPrepEntity::dayOfWeek)
+        val updatedPreps = dayPreps.map { remotePrep ->
+            val existingPrep = currentPrepsByDay[remotePrep.dayOfWeek]
+                ?.takeUnless { it in seedPreps }
+            if (existingPrep == null) {
+                remotePrep
+            } else {
+                remotePrep.copy(
+                    entryTime = remotePrep.entryTime.ifBlank {
+                        if (existingPrep.sourceId == null) existingPrep.entryTime else ""
+                    },
+                    breakTimes = existingPrep.breakTimes,
+                    bagChecklist = existingPrep.bagChecklist,
+                )
+            }
+        }
+        val preservedCustomPreps = localCustomPreps.filter { it.dayOfWeek !in remoteByDay }
+        deleteAllDayPreps()
+        insertDayPreps(updatedPreps + preservedCustomPreps)
+        val publicHolidays = getAllAcademicEventsOnce().filter { event ->
+            event.eventType == AcademicEventType.LIBUR.name &&
+                event.notes.contains("Nager.Date Public Holidays (ID)", ignoreCase = true)
+        }
+        deleteAllAcademicEvents()
+        insertAcademicEvents(publicHolidays + agendaEvents)
+        deleteAllClassCashTransactions()
+        insertFinanceTxList(payments)
+    }
 
     // User Accounts & Account Deletion
     @Insert(onConflict = OnConflictStrategy.ABORT)

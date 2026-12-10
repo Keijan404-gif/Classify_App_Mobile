@@ -97,6 +97,9 @@ interface AppStrings {
     val authErrAccountNotFound: String
     val authErrWrongPassword: String
     val authErrEmailExists: String
+    val authSupabaseProfileMissing: String
+    val authSupabaseAccessDenied: String
+    val authSupabaseSyncFailed: String
     val authBackToWelcome: String
     // Dashboard
     val helloUser: (String) -> String
@@ -338,6 +341,7 @@ interface AppStrings {
     val nominalLabel: (String) -> String
     val payCashBtn: String
     val cashHistoryHeader: String
+    val cashPaymentFailed: String
     val weeklyCashScheduleTitle: String
     val weeklyCashScheduleDesc: String
     val weeklyCashAmountPerWeek: String
@@ -352,7 +356,7 @@ interface AppStrings {
     val setTomorrowCashShort: String
     val tomorrowCashPlannedSub: String
     val setTomorrowCashBtn: String
-    val totalPaidCashLabel: String
+    val classCashTotalLabel: String
     val savingsGoalHeader: String
     val progressAchieved: (Int) -> String
     val depositBtn: String
@@ -512,6 +516,9 @@ private object IndonesianStrings : AppStrings {
     override val authErrAccountNotFound = "Email belum terdaftar. Pilih tab 'Buat Akun' untuk mendaftar."
     override val authErrWrongPassword = "Kata sandi salah. Silakan periksa kembali."
     override val authErrEmailExists = "Email ini sudah terdaftar. Silakan gunakan tab 'Masuk'."
+    override val authSupabaseProfileMissing = "Akun ini belum tertaut ke profil siswa aktif."
+    override val authSupabaseAccessDenied = "Akses ke data sekolah ditolak. Periksa izin authenticated dan kebijakan RLS Supabase."
+    override val authSupabaseSyncFailed = "Data sekolah gagal dimuat dari Supabase. Coba lagi sebentar lagi."
     override val authBackToWelcome = "Kembali ke Selamat Datang"
     override val helloUser: (String) -> String = { name -> "Halo, $name!" }
     override val weekLabel: (String) -> String = { parity -> "Minggu $parity" }
@@ -743,6 +750,7 @@ private object IndonesianStrings : AppStrings {
     override val nominalLabel: (String) -> String = { amt -> "Nominal $amt" }
     override val payCashBtn = "Bayar Sekarang"
     override val cashHistoryHeader = "Riwayat Pembayaran Kas"
+    override val cashPaymentFailed = "Pembayaran kas gagal disimpan. Coba lagi."
     override val weeklyCashScheduleTitle = "Kas Tetapan Mingguan"
     override val weeklyCashScheduleDesc = "Iuran wajib kelas yang perlu dibayar setiap minggunya."
     override val weeklyCashAmountPerWeek = "Rp 3.000 / minggu"
@@ -757,7 +765,7 @@ private object IndonesianStrings : AppStrings {
     override val setTomorrowCashShort = "Atur Besok"
     override val tomorrowCashPlannedSub = "Rencana bayar besok"
     override val setTomorrowCashBtn = "Atur Bayar Besok"
-    override val totalPaidCashLabel = "Total Kas Terbayar"
+    override val classCashTotalLabel = "Total Kas Kelas"
     override val savingsGoalHeader = "Target Tabungan"
     override val progressAchieved: (Int) -> String = { pct -> "$pct% tercapai" }
     override val depositBtn = "+ Nabung"
@@ -915,6 +923,9 @@ private object EnglishStrings : AppStrings {
     override val authErrAccountNotFound = "No local account found for this email. Switch to 'Create Account' to register."
     override val authErrWrongPassword = "Incorrect password. Please try again."
     override val authErrEmailExists = "This email is already registered. Please switch to 'Sign In'."
+    override val authSupabaseProfileMissing = "This account is not linked to an active student profile."
+    override val authSupabaseAccessDenied = "Access to school data was denied. Check the Supabase authenticated role and RLS policies."
+    override val authSupabaseSyncFailed = "Could not load school data from Supabase. Try again shortly."
     override val authBackToWelcome = "Back to Welcome"
     override val helloUser: (String) -> String = { name -> "Hello, $name!" }
     override val weekLabel: (String) -> String = { parity -> "$parity Week" }
@@ -1146,6 +1157,7 @@ private object EnglishStrings : AppStrings {
     override val nominalLabel: (String) -> String = { amt -> "Amount $amt" }
     override val payCashBtn = "Pay Now"
     override val cashHistoryHeader = "Cash Payment History"
+    override val cashPaymentFailed = "Cash payment could not be saved. Try again."
     override val weeklyCashScheduleTitle = "Fixed Weekly Class Cash"
     override val weeklyCashScheduleDesc = "Standard weekly class contribution due every week."
     override val weeklyCashAmountPerWeek = "Rp 3.000 / week"
@@ -1160,7 +1172,7 @@ private object EnglishStrings : AppStrings {
     override val setTomorrowCashShort = "Set Tomorrow"
     override val tomorrowCashPlannedSub = "Planned for tomorrow"
     override val setTomorrowCashBtn = "Set Tomorrow Pay"
-    override val totalPaidCashLabel = "Total Cash Paid"
+    override val classCashTotalLabel = "Class Cash Total"
     override val savingsGoalHeader = "Savings Goals"
     override val progressAchieved: (Int) -> String = { pct -> "$pct% achieved" }
     override val depositBtn = "+ Deposit"

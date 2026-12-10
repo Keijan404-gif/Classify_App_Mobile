@@ -232,19 +232,25 @@ fun AcademicScreen(
                                         Icon(Icons.Outlined.Edit, contentDescription = strings.editBagChecklistDesc, tint = heroInk)
                                     }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.Checkroom, contentDescription = null, modifier = Modifier.size(18.dp), tint = tokens.successInk)
-                                    Text("${strings.uniformLabel}: ${prep.uniform}", style = MaterialTheme.typography.bodyMedium, color = heroInk)
+                                if (prep.uniform.isNotBlank()) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.Checkroom, contentDescription = null, modifier = Modifier.size(18.dp), tint = tokens.successInk)
+                                        Text("${strings.uniformLabel}: ${prep.uniform}", style = MaterialTheme.typography.bodyMedium, color = heroInk)
+                                    }
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Icon(Icons.Outlined.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp), tint = tokens.successInk)
-                                    Text("${strings.picketLabel}: ${prep.picketDuty}", style = MaterialTheme.typography.bodyMedium, color = heroInk)
+                                if (prep.picketDuty.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Outlined.CleaningServices, contentDescription = null, modifier = Modifier.size(18.dp), tint = tokens.successInk)
+                                        Text("${strings.picketLabel}: ${prep.picketDuty}", style = MaterialTheme.typography.bodyMedium, color = heroInk)
+                                    }
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
-                                    Icon(Icons.Outlined.Backpack, contentDescription = null, modifier = Modifier.size(18.dp), tint = tokens.successInk)
-                                    Text("${strings.bagContentsLabel}: ${prep.bagChecklist.lines().joinToString(", ")}", style = MaterialTheme.typography.bodyMedium, color = heroSub)
+                                if (prep.bagChecklist.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(6.dp))
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {
+                                        Icon(Icons.Outlined.Backpack, contentDescription = null, modifier = Modifier.size(18.dp), tint = tokens.successInk)
+                                        Text("${strings.bagContentsLabel}: ${prep.bagChecklist.lines().joinToString(", ")}", style = MaterialTheme.typography.bodyMedium, color = heroSub)
+                                    }
                                 }
                             }
                         }

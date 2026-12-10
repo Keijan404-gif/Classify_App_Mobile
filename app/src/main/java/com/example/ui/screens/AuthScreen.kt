@@ -86,6 +86,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import com.example.data.StudentRepository
+import com.example.data.SupabaseConfig
 import com.example.ui.AuthUiState
 import com.example.ui.components.ClassifyBookLogo
 import com.example.ui.theme.ClassifyStrings
@@ -113,6 +114,7 @@ fun AuthScreen(
     val tokens = ClassifyTheme.tokens
     val focusManager = LocalFocusManager.current
     val density = LocalDensity.current
+    val usesSupabaseSignIn = SupabaseConfig.isConfigured
     val loginButtonCenter = remember { mutableStateOf<Offset?>(null) }
 
     BackHandler { onBackToWelcome() }
@@ -336,7 +338,7 @@ fun AuthScreen(
 
                 // Live First-Name Greeting Preview ("Halo, <Nama>!")
                 AnimatedVisibility(
-                    visible = studentName.trim().isNotEmpty() || email.trim().isNotEmpty(),
+                    visible = !usesSupabaseSignIn && (studentName.trim().isNotEmpty() || email.trim().isNotEmpty()),
                     enter = fadeIn(),
                     exit = fadeOut(),
                 ) {
@@ -396,8 +398,9 @@ fun AuthScreen(
                     }
                 }
 
-                // Clean Underline Student Name Input
-                TextField(
+                if (!usesSupabaseSignIn) {
+                    // Local demo accounts still collect a name and class on this device.
+                    TextField(
                     value = studentName,
                     onValueChange = {
                         studentName = it
@@ -425,10 +428,9 @@ fun AuthScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("login_name_input"),
-                )
+                    )
 
-                // Clean Underline Student Class Input
-                TextField(
+                    TextField(
                     value = studentClass,
                     onValueChange = {
                         studentClass = it
@@ -456,7 +458,8 @@ fun AuthScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("login_class_input"),
-                )
+                    )
+                }
 
                 // Clean Underline Email Input (mirrors airy reference form aesthetic)
                 TextField(
@@ -534,15 +537,19 @@ fun AuthScreen(
                     ),
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Next,
+                        imeAction = if (usesSupabaseSignIn) ImeAction.Done else ImeAction.Next,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = { submitLogin() },
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("login_password_input"),
                 )
 
-                // Clean Underline Confirm Password Input + Eye Visibility Toggle
-                TextField(
+                if (!usesSupabaseSignIn) {
+                    // The shared Supabase account already owns its password; confirmation is only for local registration.
+                    TextField(
                     value = confirmPassword,
                     onValueChange = {
                         confirmPassword = it
@@ -593,7 +600,8 @@ fun AuthScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .testTag("login_confirm_password_input"),
-                )
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(8.dp))
 

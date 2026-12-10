@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
         PeriodicElementEntity::class,
         FeedbackEntity::class,
     ],
-    version = 5,
+    version = 8,
     exportSchema = false,
 )
 abstract class StudentDatabase : RoomDatabase() {
@@ -143,6 +143,27 @@ abstract class StudentDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `extracurriculars` ADD COLUMN `dateKey` TEXT")
+            }
+        }
+
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `finance_transactions` ADD COLUMN `sourceId` TEXT")
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_finance_transactions_sourceId` ON `finance_transactions` (`sourceId`)"
+                )
+            }
+        }
+
+        private val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `day_prep` ADD COLUMN `sourceId` TEXT")
+            }
+        }
+
         fun getInstance(context: Context): StudentDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -150,7 +171,7 @@ abstract class StudentDatabase : RoomDatabase() {
                     StudentDatabase::class.java,
                     "student_hub_database",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
                     .addCallback(SeedCallback())
                     .build()
                 INSTANCE = instance
@@ -279,6 +300,43 @@ abstract class StudentDatabase : RoomDatabase() {
             PeriodicElementEntity(118, "Og", "Oganeson", "Oganesson", "(294)", "Unsur Superberat", 18, 7, "Unsur terberat di tabel periodik IUPAC (nomor atom 118)."),
         )
 
+        fun defaultDayPreps(): List<DayPrepEntity> = listOf(
+            DayPrepEntity(1, "Putih Abu-Abu & Topi Upacara", "Kelompok A • Menyapu & Rapikan Meja", "07:00", "09:30 & 12:00", "Buku Matematika\nBuku B. Indonesia\nTopi & Dasi"),
+            DayPrepEntity(2, "Putih Abu-Abu", "Kelompok B • Bersihkan Papan Tulis", "07:00", "09:30 & 12:00", "Buku Fisika\nKalkulator Ilmiah\nBuku Sejarah"),
+            DayPrepEntity(3, "Batik Sekolah", "Kelompok C • Siram Tanaman & Sampah", "07:00", "09:30 & 12:00", "Buku Kimia\nTabel Periodik\nJas Lab"),
+            DayPrepEntity(4, "Seragam Olahraga + Putih", "Kelompok D • Sapu Lorong Kelas", "07:00", "09:30 & 12:00", "Baju Olahraga\nBuku Biologi\nBotol Minum"),
+            DayPrepEntity(5, "Pramuka Lengkap", "Kelompok E • Cek Kebersihan Laci", "07:00", "09:15 & 11:30", "Buku B. Inggris\nKamus / E-Book\nHasduk Pramuka"),
+            DayPrepEntity(6, "Kaos Ekskul / Bebas Rapi", "Piket Bersama", "07:30", "09:30", "Perlengkapan Ekskul\nCatatan Ringkas"),
+        )
+
+        fun defaultGroupSubmissions(): List<GroupSubmissionEntity> {
+            val today = DateUtils.todayKey()
+            return listOf(
+                GroupSubmissionEntity(
+                    subject = "Fisika",
+                    taskTitle = "Laporan Praktikum Hukum Newton",
+                    description = "Unggah slide presentasi dan tabel hasil percobaan gaya gesek.",
+                    groupName = "Kelompok 2 - Gaya",
+                    members = "Raka, Sinta, Dika",
+                    dueDateKey = DateUtils.offsetDaysKey(today, 3),
+                    status = SubmissionStatus.PROSES.name,
+                    submissionNote = "",
+                    updatedAtKey = today,
+                ),
+                GroupSubmissionEntity(
+                    subject = "Kimia",
+                    taskTitle = "Poster Ikatan Kimia",
+                    description = "Buat infografis perbedaan ikatan ion dan kovalen per kelompok.",
+                    groupName = "Kelompok 4 - Kovalen",
+                    members = "Nadia, Fajar, Bagas",
+                    dueDateKey = DateUtils.offsetDaysKey(today, 6),
+                    status = SubmissionStatus.BELUM.name,
+                    submissionNote = "",
+                    updatedAtKey = today,
+                ),
+            )
+        }
+
         private class SeedCallback : Callback() {
             override fun onCreate(db: SupportSQLiteDatabase) {
                 super.onCreate(db)
@@ -315,35 +373,7 @@ abstract class StudentDatabase : RoomDatabase() {
         }
 
         private suspend fun seedGroupSubmissions(dao: StudentDao) {
-            val today = DateUtils.todayKey()
-            val plus3 = DateUtils.offsetDaysKey(today, 3)
-            val plus6 = DateUtils.offsetDaysKey(today, 6)
-            dao.insertGroupSubmissions(
-                listOf(
-                    GroupSubmissionEntity(
-                        subject = "Fisika",
-                        taskTitle = "Laporan Praktikum Hukum Newton",
-                        description = "Unggah slide presentasi dan tabel hasil percobaan gaya gesek.",
-                        groupName = "Kelompok 2 - Gaya",
-                        members = "Raka, Sinta, Dika",
-                        dueDateKey = plus3,
-                        status = SubmissionStatus.PROSES.name,
-                        submissionNote = "",
-                        updatedAtKey = today,
-                    ),
-                    GroupSubmissionEntity(
-                        subject = "Kimia",
-                        taskTitle = "Poster Ikatan Kimia",
-                        description = "Buat infografis perbedaan ikatan ion dan kovalen per kelompok.",
-                        groupName = "Kelompok 4 - Kovalen",
-                        members = "Nadia, Fajar, Bagas",
-                        dueDateKey = plus6,
-                        status = SubmissionStatus.BELUM.name,
-                        submissionNote = "",
-                        updatedAtKey = today,
-                    ),
-                )
-            )
+            dao.insertGroupSubmissions(defaultGroupSubmissions())
         }
 
         private suspend fun seedStickyNotes(dao: StudentDao) {
@@ -376,16 +406,7 @@ abstract class StudentDatabase : RoomDatabase() {
             val plus5 = DateUtils.offsetDaysKey(today, 5)
             val plus9 = DateUtils.offsetDaysKey(today, 9)
 
-            dao.insertDayPreps(
-                listOf(
-                    DayPrepEntity(1, "Putih Abu-Abu & Topi Upacara", "Kelompok A • Menyapu & Rapikan Meja", "07:00", "09:30 & 12:00", "Buku Matematika\nBuku B. Indonesia\nTopi & Dasi"),
-                    DayPrepEntity(2, "Putih Abu-Abu", "Kelompok B • Bersihkan Papan Tulis", "07:00", "09:30 & 12:00", "Buku Fisika\nKalkulator Ilmiah\nBuku Sejarah"),
-                    DayPrepEntity(3, "Batik Sekolah", "Kelompok C • Siram Tanaman & Sampah", "07:00", "09:30 & 12:00", "Buku Kimia\nTabel Periodik\nJas Lab"),
-                    DayPrepEntity(4, "Seragam Olahraga + Putih", "Kelompok D • Sapu Lorong Kelas", "07:00", "09:30 & 12:00", "Baju Olahraga\nBuku Biologi\nBotol Minum"),
-                    DayPrepEntity(5, "Pramuka Lengkap", "Kelompok E • Cek Kebersihan Laci", "07:00", "09:15 & 11:30", "Buku B. Inggris\nKamus / E-Book\nHasduk Pramuka"),
-                    DayPrepEntity(6, "Kaos Ekskul / Bebas Rapi", "Piket Bersama", "07:30", "09:30", "Perlengkapan Ekskul\nCatatan Ringkas"),
-                )
-            )
+            dao.insertDayPreps(defaultDayPreps())
 
             dao.insertScheduleItems(
                 listOf(

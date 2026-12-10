@@ -20,6 +20,7 @@ data class StudentPreferences(
     val loggedInEmail: String = "",
     val userName: String = "Pelajar",
     val studentClass: String = "",
+    val classCashTotal: Long = 0L,
     val themeOption: ClassifyThemeOption = ClassifyThemeOption.PASTEL_LAVENDER_LIGHT,
     val language: AppLanguage = AppLanguage.ID,
     val use24HourFormat: Boolean = true,
@@ -43,6 +44,7 @@ class UserPreferencesRepository(private val context: Context) {
         val LOGGED_IN_EMAIL = stringPreferencesKey("logged_in_email")
         val USER_NAME = stringPreferencesKey("user_name")
         val STUDENT_CLASS = stringPreferencesKey("student_class")
+        val CLASS_CASH_TOTAL = longPreferencesKey("class_cash_total")
         val THEME_OPTION = stringPreferencesKey("classify_theme_option")
         val LANGUAGE = stringPreferencesKey("app_language")
         val USE_24H = booleanPreferencesKey("use_24h")
@@ -69,6 +71,7 @@ class UserPreferencesRepository(private val context: Context) {
             loggedInEmail = prefs[Keys.LOGGED_IN_EMAIL] ?: "",
             userName = prefs[Keys.USER_NAME]?.takeIf { it.isNotBlank() } ?: defaultName,
             studentClass = prefs[Keys.STUDENT_CLASS] ?: "",
+            classCashTotal = prefs[Keys.CLASS_CASH_TOTAL] ?: 0L,
             themeOption = ClassifyThemeOption.fromName(
                 prefs[Keys.THEME_OPTION] ?: ClassifyThemeOption.PASTEL_LAVENDER_LIGHT.name
             ),
@@ -91,19 +94,21 @@ class UserPreferencesRepository(private val context: Context) {
         context.dataStore.edit { it[Keys.HAS_SEEN_WELCOME] = seen }
     }
 
-    suspend fun setLoggedInSession(firstName: String, studentClass: String, email: String) {
+    suspend fun setLoggedInSession(firstName: String, studentClass: String, email: String, classCashTotal: Long = 0L) {
         context.dataStore.edit {
             it[Keys.HAS_SEEN_WELCOME] = true
             it[Keys.IS_LOGGED_IN] = true
             it[Keys.USER_NAME] = firstName.trim().ifEmpty { "Pelajar" }
             it[Keys.STUDENT_CLASS] = studentClass.trim()
             it[Keys.LOGGED_IN_EMAIL] = email.trim()
+            it[Keys.CLASS_CASH_TOTAL] = classCashTotal.coerceAtLeast(0L)
         }
     }
 
     suspend fun logout() {
         context.dataStore.edit {
             it[Keys.IS_LOGGED_IN] = false
+            it[Keys.CLASS_CASH_TOTAL] = 0L
         }
     }
 
@@ -114,6 +119,7 @@ class UserPreferencesRepository(private val context: Context) {
             it[Keys.LOGGED_IN_EMAIL] = ""
             it.remove(Keys.USER_NAME)
             it.remove(Keys.STUDENT_CLASS)
+            it.remove(Keys.CLASS_CASH_TOTAL)
             it.remove(Keys.TOMORROW_CASH_AMOUNT)
             it.remove(Keys.TOMORROW_CASH_DATE)
         }
@@ -164,5 +170,9 @@ class UserPreferencesRepository(private val context: Context) {
             it[Keys.TOMORROW_CASH_AMOUNT] = amount.coerceAtLeast(0L)
             it[Keys.TOMORROW_CASH_DATE] = dateKey
         }
+    }
+
+    suspend fun setClassCashTotal(amount: Long) {
+        context.dataStore.edit { it[Keys.CLASS_CASH_TOTAL] = amount.coerceAtLeast(0L) }
     }
 }

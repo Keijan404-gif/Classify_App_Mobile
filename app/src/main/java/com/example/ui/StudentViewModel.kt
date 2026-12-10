@@ -29,6 +29,8 @@ import com.example.data.StickyNoteEntity
 import com.example.data.StickyNoteTone
 import com.example.data.StudentPreferences
 import com.example.data.StudentRepository
+import com.example.data.SupabaseConfig
+import com.example.data.SupabaseStartupSyncResult
 import com.example.data.StudyNoteEntity
 import com.example.data.SubmissionStatus
 import com.example.data.SubtaskEntity
@@ -40,17 +42,21 @@ import com.example.ui.theme.AppLanguage
 import com.example.ui.theme.AppStrings
 import com.example.ui.theme.ClassifyThemeOption
 import com.example.ui.theme.stringsFor
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
+import java.text.NumberFormat
+import java.util.Locale
 
 enum class MainTab {
     DASHBOARD,
@@ -149,6 +155,7 @@ private data class AsyncFlagsBundle(
     val isDeletingAccount: Boolean,
     val feedbackForm: FeedbackFormUiState,
     val feedbackBanner: FeedbackBannerState?,
+    val supabaseStartupChecked: Boolean,
 )
 
 private data class AsyncUiBundle(
@@ -160,10 +167,12 @@ private data class AsyncUiBundle(
     val isDeletingAccount: Boolean,
     val feedbackForm: FeedbackFormUiState,
     val feedbackBanner: FeedbackBannerState?,
+    val supabaseStartupChecked: Boolean,
 )
 
 data class StudentUiState(
     val isReady: Boolean = false,
+    val supabaseStartupChecked: Boolean = false,
     val prefs: StudentPreferences = StudentPreferences(),
     val schedule: List<ScheduleItemEntity> = emptyList(),
     val dayPreps: List<DayPrepEntity> = emptyList(),
@@ -204,8 +213,8 @@ data class StudentUiState(
     val totalExpense: Long
         get() = transactions.filter { !it.isIncome }.sumOf { it.amount }
 
-    val paidClassCashTotal: Long
-        get() = transactions.filter { it.category == "Uang Kas" }.sumOf { it.amount }
+    val classCashTotal: Long
+        get() = prefs.classCashTotal
 
     val pendingTasks: List<TaskWithSubtasks>
         get() = tasks.filter { !it.task.isCompleted }
@@ -220,11 +229,15 @@ data class StudentUiState(
             .distinct()
             .sorted()
 
-    val attendancePresentRate: Int
+    val attendancePresentRate: String
         get() {
-            if (attendance.isEmpty()) return 100
+            if (attendance.isEmpty()) return "100"
             val hadir = attendance.count { it.status == AttendanceStatus.HADIR.name }
-            return ((hadir * 100.0) / attendance.size).toInt()
+            val rate = (hadir * 100.0) / attendance.size
+            return NumberFormat.getNumberInstance(Locale.getDefault()).apply {
+                minimumFractionDigits = 0
+                maximumFractionDigits = 1
+            }.format(rate)
         }
 
     fun scheduleForDay(dayOfWeek: Int): List<ScheduleItemEntity> {
@@ -251,8 +264,10 @@ class StudentViewModel(
     private val deletingAccountFlow = MutableStateFlow(false)
     private val feedbackFormFlow = MutableStateFlow(FeedbackFormUiState())
     private val feedbackBannerFlow = MutableStateFlow<FeedbackBannerState?>(null)
+    private val supabaseStartupCheckedFlow = MutableStateFlow(false)
     private var timerJob: Job? = null
     private var bannerJob: Job? = null
+    private var classCashPaymentInFlight = false
 
     private val academicFlow = combine(
         repo.scheduleItems,
@@ -301,7 +316,8 @@ class StudentViewModel(
             deletingAccountFlow,
             feedbackFormFlow,
             feedbackBannerFlow,
-        ) { g, d, ff, fb -> AsyncFlagsBundle(g, d, ff, fb) },
+            supabaseStartupCheckedFlow,
+        ) { g, d, ff, fb, startupChecked -> AsyncFlagsBundle(g, d, ff, fb, startupChecked) },
     ) { pomo, auth, holiday, dict, extra ->
         AsyncUiBundle(
             pomodoro = pomo,
@@ -312,6 +328,7 @@ class StudentViewModel(
             isDeletingAccount = extra.isDeletingAccount,
             feedbackForm = extra.feedbackForm,
             feedbackBanner = extra.feedbackBanner,
+            supabaseStartupChecked = extra.supabaseStartupChecked,
         )
     }
 
@@ -324,6 +341,7 @@ class StudentViewModel(
     ) { prefs, academic, activity, finance, (study, feedbacks, asyncUi) ->
         StudentUiState(
             isReady = true,
+            supabaseStartupChecked = asyncUi.supabaseStartupChecked,
             prefs = prefs,
             schedule = academic.schedule,
             dayPreps = academic.dayPreps,
@@ -357,6 +375,26 @@ class StudentViewModel(
         started = SharingStarted.WhileSubscribed(5_000L),
         initialValue = StudentUiState(),
     )
+
+    init {
+        viewModelScope.launch {
+            try {
+                val prefs = prefsRepo.preferences.first()
+                if (!SupabaseConfig.isConfigured || !prefs.isLoggedIn) return@launch
+
+                when (val result = repo.syncSupabaseWorkspace(prefs.loggedInEmail)) {
+                    is SupabaseStartupSyncResult.Synced -> prefsRepo.setClassCashTotal(result.classCashTotal)
+                    SupabaseStartupSyncResult.Unavailable -> Unit
+                    SupabaseStartupSyncResult.NeedsSignIn -> {
+                        repo.clearSupabaseSession()
+                        prefsRepo.logout()
+                    }
+                }
+            } finally {
+                supabaseStartupCheckedFlow.value = true
+            }
+        }
+    }
 
     fun showFeedbackBanner(message: String, isError: Boolean = false) {
         bannerJob?.cancel()
@@ -410,6 +448,7 @@ class StudentViewModel(
                         firstName = res.firstName,
                         studentClass = res.studentClass,
                         email = res.email,
+                        classCashTotal = res.classCashTotal,
                     )
                     authFlow.value = AuthUiState()
                 }
@@ -422,6 +461,7 @@ class StudentViewModel(
 
     fun logout() {
         viewModelScope.launch {
+            repo.clearSupabaseSession()
             prefsRepo.logout()
             authFlow.value = AuthUiState()
         }
@@ -433,6 +473,7 @@ class StudentViewModel(
             delay(280L)
             val currentEmail = uiState.value.prefs.loggedInEmail
             repo.deleteAccountAndData(currentEmail)
+            repo.clearSupabaseSession()
             prefsRepo.clearSessionOnDeleteAccount()
             deletingAccountFlow.value = false
             authFlow.value = AuthUiState()
@@ -548,7 +589,23 @@ class StudentViewModel(
     }
 
     fun deleteFinanceTx(id: Long) = viewModelScope.launch { repo.deleteFinanceTx(id) }
-    fun payCashDue(due: CashDueEntity) = viewModelScope.launch { repo.payCashDue(due) }
+    fun payCashDue(due: CashDueEntity) {
+        if (classCashPaymentInFlight) return
+        classCashPaymentInFlight = true
+        viewModelScope.launch {
+            try {
+                repo.payCashDue(due)
+                refreshClassCashTotal()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                val s = stringsFor(uiState.value.prefs.language)
+                showFeedbackBanner(s.cashPaymentFailed, isError = true)
+            } finally {
+                classCashPaymentInFlight = false
+            }
+        }
+    }
 
     fun setTomorrowCashPlan(amount: Long) {
         viewModelScope.launch {
@@ -563,12 +620,14 @@ class StudentViewModel(
     }
 
     fun payCustomClassCash(amount: Long, note: String) {
+        if (classCashPaymentInFlight) return
         viewModelScope.launch {
             val s = stringsFor(uiState.value.prefs.language)
             if (amount < 1000L) {
                 showFeedbackBanner(s.tomorrowCashValidationErr, isError = true)
                 return@launch
             }
+            classCashPaymentInFlight = true
             val label = note.trim().ifEmpty {
                 if (uiState.value.prefs.language == AppLanguage.EN) {
                     "Class Cash Payment"
@@ -576,9 +635,27 @@ class StudentViewModel(
                     "Bayar Uang Kas Kelas"
                 }
             }
-            repo.payCustomClassCash(amount, label)
-            prefsRepo.setTomorrowCashPlan(0L, "")
-            showFeedbackBanner(s.tomorrowCashPaidBanner(DateUtils.formatRupiah(amount)))
+            try {
+                repo.payCustomClassCash(amount, label)
+                refreshClassCashTotal()
+                prefsRepo.setTomorrowCashPlan(0L, "")
+                showFeedbackBanner(s.tomorrowCashPaidBanner(DateUtils.formatRupiah(amount)))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                showFeedbackBanner(s.cashPaymentFailed, isError = true)
+            } finally {
+                classCashPaymentInFlight = false
+            }
+        }
+    }
+
+    private suspend fun refreshClassCashTotal() {
+        val email = uiState.value.prefs.loggedInEmail
+        if (!SupabaseConfig.isConfigured || email.isBlank()) return
+        val result = repo.syncSupabaseWorkspace(email)
+        if (result is SupabaseStartupSyncResult.Synced) {
+            prefsRepo.setClassCashTotal(result.classCashTotal)
         }
     }
 
