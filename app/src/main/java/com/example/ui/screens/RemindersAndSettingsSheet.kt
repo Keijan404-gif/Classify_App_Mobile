@@ -94,6 +94,7 @@ import com.example.ui.theme.NightCardBottom
 import com.example.ui.theme.NightCardTop
 import com.example.ui.theme.SoftInkLight
 import com.example.ui.theme.WarningInkDark
+import com.google.firebase.messaging.FirebaseMessaging
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -127,6 +128,15 @@ fun RemindersSheet(
             postEveningPrepNotification(context, uiState, tomorrowDay, strings)
         } else {
             Toast.makeText(context, strings.notifPermissionDeniedToast, Toast.LENGTH_SHORT).show()
+        }
+    }
+    val pushPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            enableFirebasePushNotifications(context, strings)
+        } else {
+            Toast.makeText(context, strings.pushNotificationsPermissionDeniedToast, Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -283,6 +293,24 @@ fun RemindersSheet(
                 }
             }
 
+            OutlinedButton(
+                onClick = {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                    ) {
+                        pushPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        enableFirebasePushNotifications(context, strings)
+                    }
+                },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(9999.dp),
+            ) {
+                Icon(Icons.Outlined.NotificationsActive, contentDescription = null)
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(strings.enablePushNotificationsBtn, modifier = Modifier.padding(vertical = 4.dp))
+            }
+
             Button(
                 onClick = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
@@ -305,6 +333,32 @@ fun RemindersSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
         }
+    }
+}
+
+private fun enableFirebasePushNotifications(context: Context, strings: AppStrings) {
+    try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            manager.createNotificationChannel(
+                NotificationChannel(
+                    context.getString(com.example.R.string.push_notifications_channel_id),
+                    context.getString(com.example.R.string.app_name),
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ),
+            )
+        }
+        val messaging = FirebaseMessaging.getInstance()
+        messaging.setAutoInitEnabled(true)
+        messaging.register()
+            .addOnSuccessListener {
+                Toast.makeText(context, strings.pushNotificationsEnabledToast, Toast.LENGTH_SHORT).show()
+            }
+            .addOnFailureListener {
+                Toast.makeText(context, strings.pushNotificationsSetupMissingToast, Toast.LENGTH_LONG).show()
+            }
+    } catch (_: IllegalStateException) {
+        Toast.makeText(context, strings.pushNotificationsSetupMissingToast, Toast.LENGTH_LONG).show()
     }
 }
 

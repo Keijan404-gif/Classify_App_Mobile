@@ -4,6 +4,8 @@ import android.util.Patterns
 import com.example.ui.theme.AppLanguage
 import com.example.ui.theme.AppStrings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.CancellationException
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -45,9 +47,13 @@ sealed interface FeedbackSubmitResult {
 
 class StudentRepository internal constructor(
     private val dao: StudentDao,
-    sessionStore: SupabaseSessionStore,
+    private val sessionStore: SupabaseSessionStore,
 ) {
     private val supabaseStudentApi = SupabaseStudentApi(sessionStore)
+    private val _teacherMaterials = MutableStateFlow<List<StudentLearningMaterial>>(emptyList())
+    val teacherMaterials: StateFlow<List<StudentLearningMaterial>> = _teacherMaterials
+    private val _assignmentAttachments = MutableStateFlow<List<StudentAssignmentAttachment>>(emptyList())
+    val assignmentAttachments: StateFlow<List<StudentAssignmentAttachment>> = _assignmentAttachments
 
     val scheduleItems: Flow<List<ScheduleItemEntity>> = dao.observeSchedule()
     val dayPreps: Flow<List<DayPrepEntity>> = dao.observeDayPreps()
@@ -76,6 +82,8 @@ class StudentRepository internal constructor(
             val signIn = supabaseStudentApi.refreshAndLoadWorkspace(email)
             val workspace = signIn.workspace
             if (workspace.fullName.isBlank()) return SupabaseStartupSyncResult.NeedsSignIn
+            _teacherMaterials.value = workspace.teacherMaterials
+            _assignmentAttachments.value = workspace.assignmentAttachments
             dao.replaceSchoolData(
                 schedules = workspace.schedules,
                 exams = workspace.exams,
@@ -88,6 +96,7 @@ class StudentRepository internal constructor(
                 payments = workspace.payments,
             )
             supabaseStudentApi.saveRefreshToken(signIn.refreshToken)
+            runCatching { registerStoredPushDevice() }
             SupabaseStartupSyncResult.Synced(workspace.classCashTotal)
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -106,18 +115,66 @@ class StudentRepository internal constructor(
         }
     }
 
-    suspend fun clearSupabaseSession() = supabaseStudentApi.clearSession()
+    suspend fun clearSupabaseSession() {
+        sessionStore.readPushInstallationId()?.let { installationId ->
+            runCatching { supabaseStudentApi.unregisterPushDevice(installationId) }
+        }
+        supabaseStudentApi.clearSession()
+        _teacherMaterials.value = emptyList()
+        _assignmentAttachments.value = emptyList()
+    }
+
+    suspend fun createSignedTeacherMaterialUrl(storagePath: String): String =
+        supabaseStudentApi.createSignedLearningMaterialUrl(storagePath)
+
+    suspend fun createSignedAssignmentAttachmentUrl(storagePath: String): String =
+        supabaseStudentApi.createSignedAssignmentAttachmentUrl(storagePath)
+
+    private suspend fun registerStoredPushDevice() {
+        sessionStore.readPushInstallationId()?.let { installationId ->
+            runCatching { supabaseStudentApi.registerPushDevice(installationId) }
+        }
+    }
 
     // Tasks
     suspend fun toggleTaskComplete(task: TaskEntity) {
+        if (!task.remoteAssignmentId.isNullOrBlank()) return
         val nextDone = !task.isCompleted
         val nextStatus = if (nextDone) SubmissionStatus.DIKUMPULKAN.name else SubmissionStatus.BELUM.name
         dao.updateTaskCompletion(task.id, nextDone, nextStatus)
     }
 
     suspend fun updateSubmissionStatus(task: TaskEntity, status: SubmissionStatus) {
-        val nextDone = status == SubmissionStatus.DIKUMPULKAN
+        val nextDone = status == SubmissionStatus.DIKUMPULKAN || status == SubmissionStatus.DINILAI
         dao.updateTaskCompletion(task.id, nextDone, status.name)
+    }
+
+    suspend fun submitTask(task: TaskEntity, answer: String, groupName: String, groupMembers: String) {
+        val cleanAnswer = answer.trim()
+        require(cleanAnswer.isNotEmpty()) { "Write an answer before submitting." }
+        require(cleanAnswer.length <= 10_000) { "The answer is too long." }
+
+        task.remoteAssignmentId?.takeIf(String::isNotBlank)?.let { assignmentId ->
+            check(SupabaseConfig.isConfigured) { "Supabase is not configured." }
+            supabaseStudentApi.submitAssignment(
+                assignmentId = assignmentId,
+                answer = cleanAnswer,
+                groupName = groupName,
+                groupMembers = groupMembers,
+            )
+        }
+
+        dao.updateTask(
+            task.copy(
+                submissionStatus = SubmissionStatus.DIKUMPULKAN.name,
+                isCompleted = true,
+                submissionAnswer = cleanAnswer,
+                groupName = groupName.trim(),
+                groupMembers = groupMembers.trim(),
+                teacherScore = null,
+                teacherFeedback = "",
+            ),
+        )
     }
 
     suspend fun toggleSubtaskDone(subtask: SubtaskEntity) =
@@ -308,6 +365,8 @@ class StudentRepository internal constructor(
                 if (workspace.fullName.isBlank()) {
                     return AuthResult.Error(strings.authSupabaseProfileMissing)
                 }
+                _teacherMaterials.value = workspace.teacherMaterials
+                _assignmentAttachments.value = workspace.assignmentAttachments
                 dao.replaceSchoolData(
                     schedules = workspace.schedules,
                     exams = workspace.exams,
@@ -320,6 +379,7 @@ class StudentRepository internal constructor(
                     payments = workspace.payments,
                 )
                 supabaseStudentApi.saveRefreshToken(signIn.refreshToken)
+                runCatching { registerStoredPushDevice() }
                 AuthResult.Success(
                     firstName = extractFirstName(workspace.fullName),
                     studentClass = workspace.className,

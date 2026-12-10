@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "686827822791",
+    "project_id": "classify-63510",
+    "storage_bucket": "classify-63510.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:686827822791:android:ba87b873bff77f4af2a8e2",
+        "android_client_info": {
+          "package_name": "com.aistudio.taskflow.mrxqpw"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC0-3KQo6iScvFIFU2hb9BYJJ9PF8FRKa0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

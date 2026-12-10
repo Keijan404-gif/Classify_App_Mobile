@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
         PeriodicElementEntity::class,
         FeedbackEntity::class,
     ],
-    version = 8,
+    version = 9,
     exportSchema = false,
 )
 abstract class StudentDatabase : RoomDatabase() {
@@ -164,6 +164,17 @@ abstract class StudentDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `remoteAssignmentId` TEXT")
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `submissionAnswer` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `groupName` TEXT NOT NULL DEFAULT ''")
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `teacherScore` REAL")
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `assignmentMaxScore` REAL")
+                db.execSQL("ALTER TABLE `tasks` ADD COLUMN `teacherFeedback` TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): StudentDatabase {
             return INSTANCE ?: synchronized(this) {
                 val instance = Room.databaseBuilder(
@@ -171,7 +182,7 @@ abstract class StudentDatabase : RoomDatabase() {
                     StudentDatabase::class.java,
                     "student_hub_database",
                 )
-                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9)
                     .addCallback(SeedCallback())
                     .build()
                 INSTANCE = instance

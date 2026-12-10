@@ -32,6 +32,29 @@ internal data class SupabaseStudentWorkspace(
     val agendaEvents: List<AcademicEventEntity>,
     val payments: List<FinanceTxEntity>,
     val classCashTotal: Long = 0L,
+    val teacherMaterials: List<StudentLearningMaterial> = emptyList(),
+    val assignmentAttachments: List<StudentAssignmentAttachment> = emptyList(),
+)
+
+data class StudentLearningMaterial(
+    val id: String,
+    val className: String,
+    val subject: String,
+    val title: String,
+    val summary: String,
+    val kind: String,
+    val originalFileName: String,
+    val contentType: String,
+    val sizeBytes: Long,
+    val storagePath: String,
+)
+
+data class StudentAssignmentAttachment(
+    val assignmentId: String,
+    val originalFileName: String,
+    val contentType: String,
+    val sizeBytes: Long,
+    val storagePath: String,
 )
 
 internal data class SupabaseStudentSignIn(
@@ -104,6 +127,90 @@ internal class SupabaseStudentApi(
         return payment
     }
 
+    suspend fun submitAssignment(
+        assignmentId: String,
+        answer: String,
+        groupName: String,
+        groupMembers: String,
+    ) {
+        val session = refreshSession()
+        val request = Request.Builder()
+            .url("${SupabaseConfig.baseUrl.trimEnd('/')}/rest/v1/rpc/classify_mobile_submit_assignment".toHttpUrl())
+            .header("apikey", SupabaseConfig.publishableKey)
+            .header("Authorization", "Bearer ${session.accessToken}")
+            .post(
+                jsonBody(
+                    JSONObject()
+                        .put("p_assignment_id", assignmentId)
+                        .put("p_answer", answer.trim())
+                        .put("p_group_name", groupName.trim().ifBlank { JSONObject.NULL })
+                        .put("p_group_members", groupMembers.trim().ifBlank { JSONObject.NULL }),
+                ),
+            )
+            .build()
+        executeObject(request)
+    }
+
+    suspend fun registerPushDevice(installationId: String) {
+        if (installationId.isBlank()) return
+        val session = refreshSession()
+        val request = Request.Builder()
+            .url("${SupabaseConfig.baseUrl.trimEnd('/')}/rest/v1/rpc/classify_register_push_device".toHttpUrl())
+            .header("apikey", SupabaseConfig.publishableKey)
+            .header("Authorization", "Bearer ${session.accessToken}")
+            .post(jsonBody(JSONObject().put("p_fcm_token", installationId)))
+            .build()
+        executeSuccess(request)
+    }
+
+    suspend fun unregisterPushDevice(installationId: String) {
+        if (installationId.isBlank()) return
+        val session = refreshSession()
+        val request = Request.Builder()
+            .url("${SupabaseConfig.baseUrl.trimEnd('/')}/rest/v1/rpc/classify_unregister_push_device".toHttpUrl())
+            .header("apikey", SupabaseConfig.publishableKey)
+            .header("Authorization", "Bearer ${session.accessToken}")
+            .post(jsonBody(JSONObject().put("p_fcm_token", installationId)))
+            .build()
+        executeSuccess(request)
+    }
+
+    suspend fun createSignedLearningMaterialUrl(storagePath: String): String {
+        return createSignedStorageUrl("classify-learning-materials", storagePath)
+    }
+
+    suspend fun createSignedAssignmentAttachmentUrl(storagePath: String): String {
+        return createSignedStorageUrl("classify-assignment-attachments", storagePath)
+    }
+
+    private suspend fun createSignedStorageUrl(bucketId: String, storagePath: String): String {
+        require(storagePath.isNotBlank() && !storagePath.contains("..")) { "This material file path is invalid." }
+        val session = refreshSession()
+        val builder = SupabaseConfig.baseUrl.trimEnd('/').toHttpUrl().newBuilder()
+            .addPathSegment("storage")
+            .addPathSegment("v1")
+            .addPathSegment("object")
+            .addPathSegment("sign")
+            .addPathSegment(bucketId)
+        storagePath.split('/').forEach { segment -> builder.addPathSegment(segment) }
+        val request = Request.Builder()
+            .url(builder.build())
+            .header("apikey", SupabaseConfig.publishableKey)
+            .header("Authorization", "Bearer ${session.accessToken}")
+            .post(jsonBody(JSONObject().put("expiresIn", 3600)))
+            .build()
+        val response = executeObject(request)
+        val signedUrl = response.optString("signedURL").ifBlank { response.optString("signedUrl") }
+        if (signedUrl.isBlank()) {
+            throw SupabaseStudentApiException(0, "storage_signed_url_missing", "Supabase did not return a file link")
+        }
+        return if (signedUrl.startsWith("http://") || signedUrl.startsWith("https://")) {
+            signedUrl
+        } else {
+            SupabaseConfig.baseUrl.trimEnd('/') + "/" + signedUrl.trimStart('/')
+        }
+    }
+
     private suspend fun refreshSession(): RefreshedSession {
         val currentRefreshToken = sessionStore.readRefreshToken() ?: throw SupabaseSessionMissingException()
         val authUrl = "${SupabaseConfig.baseUrl.trimEnd('/')}/auth/v1/token?grant_type=refresh_token".toHttpUrl()
@@ -152,9 +259,126 @@ internal class SupabaseStudentApi(
             executeObject(workspaceRequest)
         } catch (error: SupabaseStudentApiException) {
             if (error.errorCode != "PGRST202") throw error
-            return loadFromExistingTables(accessToken, userId, email)
+            val fallback = loadFromExistingTables(accessToken, userId, email)
+            return fallback.copy(
+                agendaEvents = (fallback.agendaEvents + loadStudentAnnouncements(accessToken))
+                    .distinctBy { listOf(it.title, it.dateKey, it.notes).joinToString("|") },
+                teacherMaterials = loadStudentLearningMaterials(accessToken),
+            )
         }
-        return parseWorkspace(workspace, email)
+        val studentAssignments = loadStudentAssignments(accessToken)
+        if (studentAssignments != null) {
+            workspace.put("assignments", studentAssignments)
+        } else {
+            val legacyAssignments = workspace.optJSONArray("assignments")
+            if (legacyAssignments != null) {
+                for (index in 0 until legacyAssignments.length()) {
+                    legacyAssignments.optJSONObject(index)?.let { assignment ->
+                        if (assignment.isNull("workMode")) assignment.put("workMode", "individual")
+                    }
+                }
+            }
+        }
+        val parsedWorkspace = parseWorkspace(workspace, email)
+        return parsedWorkspace.copy(
+            agendaEvents = (parsedWorkspace.agendaEvents + loadStudentAnnouncements(accessToken))
+                .distinctBy { listOf(it.title, it.dateKey, it.notes).joinToString("|") },
+            teacherMaterials = loadStudentLearningMaterials(accessToken),
+            assignmentAttachments = studentAssignments?.let(::parseAssignmentAttachments) ?: emptyList(),
+        )
+    }
+
+    private suspend fun loadStudentAnnouncements(accessToken: String): List<AcademicEventEntity> {
+        val request = Request.Builder()
+            .url((SupabaseConfig.baseUrl.trimEnd('/') + "/rest/v1/rpc/classify_mobile_student_announcements").toHttpUrl())
+            .header("apikey", SupabaseConfig.publishableKey)
+            .header("Authorization", "Bearer " + accessToken)
+            .post(jsonBody(JSONObject()))
+            .build()
+        val response = try {
+            executeObject(request)
+        } catch (error: SupabaseStudentApiException) {
+            if (error.errorCode == "PGRST202" || error.statusCode == 404) return emptyList()
+            throw error
+        }
+        return response.arrayObjects("announcements").mapNotNull { announcement ->
+            val description = listOf(announcement.optString("className"), announcement.optString("message"))
+                .map(String::trim)
+                .filter(String::isNotEmpty)
+                .joinToString(" • ")
+            parseAgendaEvent(
+                JSONObject()
+                    .put("title", announcement.optString("title"))
+                    .put("startsAt", announcement.optString("createdAt"))
+                    .put("eventType", "announcement")
+                    .put("description", description),
+            )
+        }
+    }
+
+    private suspend fun loadStudentLearningMaterials(accessToken: String): List<StudentLearningMaterial> {
+        val request = Request.Builder()
+            .url((SupabaseConfig.baseUrl.trimEnd('/') + "/rest/v1/rpc/classify_mobile_student_learning_materials").toHttpUrl())
+            .header("apikey", SupabaseConfig.publishableKey)
+            .header("Authorization", "Bearer $accessToken")
+            .post(jsonBody(JSONObject()))
+            .build()
+        val response = try {
+            executeObject(request)
+        } catch (error: SupabaseStudentApiException) {
+            if (error.errorCode == "PGRST202" || error.statusCode == 404) return emptyList()
+            throw error
+        }
+        return response.arrayObjects("materials").mapNotNull { row ->
+            val storagePath = row.optString("storagePath").trim()
+            val id = row.optString("id").trim()
+            val title = row.optString("title").trim()
+            if (storagePath.isBlank() || id.isBlank() || title.isBlank()) return@mapNotNull null
+            StudentLearningMaterial(
+                id = id,
+                className = row.optString("className").trim(),
+                subject = row.optString("subject").trim(),
+                title = title,
+                summary = row.optString("summary").trim(),
+                kind = row.optString("kind").trim(),
+                originalFileName = row.optString("originalFileName").trim(),
+                contentType = row.optString("contentType").trim(),
+                sizeBytes = row.optLong("sizeBytes"),
+                storagePath = storagePath,
+            )
+        }
+    }
+
+    private fun parseAssignmentAttachments(assignments: JSONArray): List<StudentAssignmentAttachment> =
+        (0 until assignments.length()).mapNotNull { index ->
+            val assignment = assignments.optJSONObject(index) ?: return@mapNotNull null
+            val attachment = assignment.optJSONObject("attachment") ?: return@mapNotNull null
+            val assignmentId = assignment.optString("id").trim()
+            val storagePath = attachment.optString("storagePath").trim()
+            if (assignmentId.isBlank() || storagePath.isBlank()) return@mapNotNull null
+            StudentAssignmentAttachment(
+                assignmentId = assignmentId,
+                originalFileName = attachment.optString("originalFileName").trim(),
+                contentType = attachment.optString("contentType").trim(),
+                sizeBytes = attachment.optLong("sizeBytes"),
+                storagePath = storagePath,
+            )
+        }
+
+    private suspend fun loadStudentAssignments(accessToken: String): JSONArray? {
+        val request = Request.Builder()
+            .url("${SupabaseConfig.baseUrl.trimEnd('/')}/rest/v1/rpc/classify_mobile_student_assignments".toHttpUrl())
+            .header("apikey", SupabaseConfig.publishableKey)
+            .header("Authorization", "Bearer $accessToken")
+            .post(jsonBody(JSONObject()))
+            .build()
+        val response = try {
+            executeObject(request)
+        } catch (error: SupabaseStudentApiException) {
+            if (error.errorCode == "PGRST202" || error.statusCode == 404) return null
+            throw error
+        }
+        return response.optJSONArray("assignments") ?: JSONArray()
     }
 
     private suspend fun loadFromExistingTables(
@@ -262,7 +486,10 @@ internal class SupabaseStudentApi(
         }
         val dayPreps = loadDayPreps(accessToken, schoolId, classId)
 
-        val assignments = getRows(
+        val remoteAssignments = loadStudentAssignments(accessToken)
+        val assignments = remoteAssignments?.let { rows ->
+            (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
+        } ?: getRows(
             table = "tugas",
             token = accessToken,
             query = baseClassQuery + mapOf(
@@ -273,6 +500,7 @@ internal class SupabaseStudentApi(
             row.put("title", row.optString("judul_tugas"))
             row.put("description", row.optString("deskripsi"))
             row.put("kind", row.optString("jenis"))
+            row.put("workMode", "individual")
             row.put("subject", subjects[row.optString("mapel_id")].orEmpty())
             row.put("dueAt", row.optString("tanggal_deadline"))
             row
@@ -328,6 +556,7 @@ internal class SupabaseStudentApi(
             extracurriculars = extracurriculars,
             agendaEvents = agendaEvents,
             payments = payments,
+            assignmentAttachments = remoteAssignments?.let(::parseAssignmentAttachments) ?: emptyList(),
         )
     }
 
@@ -537,6 +766,20 @@ internal class SupabaseStudentApi(
         }
     }
 
+    private suspend fun executeSuccess(request: Request) = withContext(Dispatchers.IO) {
+        client.newCall(request).execute().use { response ->
+            val responseText = response.body?.string().orEmpty()
+            if (!response.isSuccessful) {
+                val payload = try { JSONObject(responseText) } catch (_: JSONException) { JSONObject() }
+                throw SupabaseStudentApiException(
+                    statusCode = response.code,
+                    errorCode = payload.optString("code"),
+                    serverMessage = payload.optString("message", response.message),
+                )
+            }
+        }
+    }
+
     private fun jsonBody(json: JSONObject) =
         json.toString().toRequestBody("application/json; charset=utf-8".toMediaType())
 
@@ -717,18 +960,32 @@ internal class SupabaseStudentApi(
     private fun parseTask(row: JSONObject): TaskEntity? {
         val title = row.optString("title").trim()
         if (title.isEmpty()) return null
-        val kind = when (row.optString("kind").trim().lowercase(Locale.ROOT)) {
+        val kind = when (row.optString("workMode").ifBlank { row.optString("kind") }.trim().lowercase(Locale.ROOT)) {
             "kelompok", "group" -> TaskType.KELOMPOK.name
             else -> TaskType.INDIVIDU.name
         }
         val deadline = row.optString("dueAt")
+        val submissionStatus = when (row.optString("submissionStatus").lowercase(Locale.ROOT)) {
+            "graded" -> SubmissionStatus.DINILAI
+            "submitted" -> SubmissionStatus.DIKUMPULKAN
+            else -> SubmissionStatus.BELUM
+        }
         return TaskEntity(
             title = title,
             subject = row.optString("subject").ifBlank { "Umum" },
             notes = row.optString("description"),
             taskType = kind,
+            groupMembers = row.optString("groupMembers"),
+            submissionStatus = submissionStatus.name,
+            isCompleted = submissionStatus == SubmissionStatus.DIKUMPULKAN || submissionStatus == SubmissionStatus.DINILAI,
             dueDateKey = deadline.take(10).ifBlank { DateUtils.todayKey() },
             dueTime = deadline.drop(11).take(5).ifBlank { "23:59" },
+            remoteAssignmentId = row.optString("id").takeIf { it.isNotBlank() && !row.isNull("workMode") },
+            submissionAnswer = row.optString("answer"),
+            groupName = row.optString("groupName"),
+            teacherScore = row.optDouble("score").takeUnless { row.isNull("score") },
+            assignmentMaxScore = row.optDouble("maxScore").takeUnless { row.isNull("maxScore") },
+            teacherFeedback = row.optString("feedback"),
         )
     }
 

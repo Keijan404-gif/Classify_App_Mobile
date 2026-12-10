@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.DateUtils
+import com.example.data.StudentAssignmentAttachment
 import com.example.data.GroupSubmissionEntity
 import com.example.data.SubmissionStatus
 import com.example.data.SubtaskEntity
@@ -83,6 +84,7 @@ import com.example.ui.components.classifySubTabTransition
 import com.example.ui.components.pastelCardSubtitleColor
 import com.example.ui.components.pastelCardTitleColor
 import com.example.ui.theme.AppStrings
+import com.example.ui.theme.AppLanguage
 import com.example.ui.theme.ClassifyStrings
 import com.example.ui.theme.ClassifyTheme
 
@@ -90,6 +92,7 @@ private fun SubmissionStatus.localizedLabel(s: AppStrings): String = when (this)
     SubmissionStatus.BELUM -> s.statusTodo
     SubmissionStatus.PROSES -> s.statusInProgress
     SubmissionStatus.DIKUMPULKAN -> s.statusSubmitted
+    SubmissionStatus.DINILAI -> s.statusGraded
 }
 
 @Composable
@@ -97,11 +100,13 @@ fun TasksActivitiesScreen(
     uiState: StudentUiState,
     onToggleTaskComplete: (TaskEntity) -> Unit,
     onUpdateSubmissionStatus: (TaskEntity, SubmissionStatus) -> Unit,
+    onSubmitTask: (TaskEntity, String, String, String, (Boolean) -> Unit) -> Unit,
     onToggleSubtaskDone: (SubtaskEntity) -> Unit,
     onSaveGroupSubmission: (GroupSubmissionEntity, () -> Unit) -> Unit,
     onUpdateGroupStatus: (GroupSubmissionEntity, SubmissionStatus) -> Unit,
     onDeleteGroupSubmission: (Long) -> Unit,
     onRefresh: () -> Unit,
+    onOpenAssignmentAttachment: (StudentAssignmentAttachment) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val strings = ClassifyStrings.current
@@ -219,7 +224,7 @@ fun TasksActivitiesScreen(
                     ) {
                     item(key = "tasks_hero_banner") {
                         val totalCount = uiState.tasks.size + uiState.groupSubmissions.size
-                        val submittedCount = uiState.tasks.count { it.statusEnum == SubmissionStatus.DIKUMPULKAN } +
+                        val submittedCount = uiState.tasks.count { it.statusEnum == SubmissionStatus.DIKUMPULKAN || it.statusEnum == SubmissionStatus.DINILAI } +
                             uiState.groupSubmissions.count { it.statusEnum == SubmissionStatus.DIKUMPULKAN }
                         ClassifyPastelCard(tone = PastelTone.PRIMARY_PASTEL) {
                             Row(
@@ -367,6 +372,7 @@ fun TasksActivitiesScreen(
                         items(filteredGroupSubmissions, key = { "grp_${it.id}" }) { grp ->
                             val (statusBg, statusFg) = when (grp.statusEnum) {
                                 SubmissionStatus.DIKUMPULKAN -> tokens.successBg to tokens.successInk
+                                SubmissionStatus.DINILAI -> tokens.successBg to tokens.successInk
                                 SubmissionStatus.PROSES -> tokens.warningBg to tokens.warningInk
                                 SubmissionStatus.BELUM -> tokens.infoBg to tokens.infoInk
                             }
@@ -410,14 +416,14 @@ fun TasksActivitiesScreen(
 
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = if (grp.statusEnum == SubmissionStatus.DIKUMPULKAN) tokens.successBg else tokens.warningBg,
+                                    color = if (grp.statusEnum == SubmissionStatus.DIKUMPULKAN || grp.statusEnum == SubmissionStatus.DINILAI) tokens.successBg else tokens.warningBg,
                                 ) {
                                     Row(
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(7.dp),
                                     ) {
-                                        val deadlineInk = if (grp.statusEnum == SubmissionStatus.DIKUMPULKAN) tokens.successInk else tokens.warningInk
+                                        val deadlineInk = if (grp.statusEnum == SubmissionStatus.DIKUMPULKAN || grp.statusEnum == SubmissionStatus.DINILAI) tokens.successInk else tokens.warningInk
                                         Icon(
                                             imageVector = Icons.Outlined.CalendarToday,
                                             contentDescription = null,
@@ -507,6 +513,7 @@ fun TasksActivitiesScreen(
                                                 Text(strings.statusInProgress, style = MaterialTheme.typography.labelMedium)
                                             }
                                         }
+                                        SubmissionStatus.DINILAI -> Text(strings.statusGraded, style = MaterialTheme.typography.labelMedium)
                                     }
                                     Spacer(modifier = Modifier.weight(1f))
                                     IconButton(
@@ -549,6 +556,7 @@ fun TasksActivitiesScreen(
                         items(filteredTasks, key = { it.task.id }) { item ->
                             val (statusBg, statusFg) = when (item.statusEnum) {
                                 SubmissionStatus.DIKUMPULKAN -> tokens.successBg to tokens.successInk
+                                SubmissionStatus.DINILAI -> tokens.successBg to tokens.successInk
                                 SubmissionStatus.PROSES -> tokens.warningBg to tokens.warningInk
                                 SubmissionStatus.BELUM -> tokens.infoBg to tokens.infoInk
                             }
@@ -643,6 +651,21 @@ fun TasksActivitiesScreen(
                                     )
                                 }
 
+                                val assignmentAttachment = uiState.assignmentAttachments.firstOrNull {
+                                    it.assignmentId == item.task.remoteAssignmentId
+                                }
+                                if (assignmentAttachment != null) {
+                                    Spacer(modifier = Modifier.height(8.dp))
+                                    OutlinedButton(onClick = { onOpenAssignmentAttachment(assignmentAttachment) }) {
+                                        Text(if (lang == AppLanguage.EN) "Open assignment file" else "Buka lampiran tugas")
+                                    }
+                                    Text(
+                                        text = assignmentAttachment.originalFileName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+
                                 if (item.taskTypeEnum == TaskType.KELOMPOK && item.task.groupMembers.isNotBlank()) {
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
@@ -651,6 +674,31 @@ fun TasksActivitiesScreen(
                                         fontWeight = FontWeight.Medium,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     )
+                                }
+
+                                if (item.task.groupName.isNotBlank() || item.task.teacherScore != null || item.task.teacherFeedback.isNotBlank()) {
+                                    Spacer(modifier = Modifier.height(10.dp))
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                                        modifier = Modifier.fillMaxWidth(),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.padding(12.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            if (item.task.groupName.isNotBlank()) {
+                                                Text("${strings.groupNameLabel}: ${item.task.groupName}", style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            item.task.teacherScore?.let { score ->
+                                                val maximum = item.task.assignmentMaxScore?.let { " / $it" }.orEmpty()
+                                                Text("${strings.statusGraded}: $score$maximum", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                                            }
+                                            if (item.task.teacherFeedback.isNotBlank()) {
+                                                Text(item.task.teacherFeedback, style = MaterialTheme.typography.bodyMedium)
+                                            }
+                                        }
+                                    }
                                 }
 
                                 if (item.subtasks.isNotEmpty()) {
@@ -708,7 +756,7 @@ fun TasksActivitiesScreen(
                                             Text(strings.startWorkingBtn, style = MaterialTheme.typography.labelMedium)
                                         }
                                     }
-                                    if (item.statusEnum != SubmissionStatus.DIKUMPULKAN) {
+                                    if (item.statusEnum != SubmissionStatus.DIKUMPULKAN && item.statusEnum != SubmissionStatus.DINILAI) {
                                         Button(
                                             onClick = { submittingTask = item },
                                             shape = RoundedCornerShape(9999.dp),
@@ -723,7 +771,7 @@ fun TasksActivitiesScreen(
                                         }
                                     } else {
                                         StatusPill(
-                                            text = strings.submittedWaitingGrade,
+                                            text = if (item.statusEnum == SubmissionStatus.DINILAI) strings.statusGraded else strings.submittedWaitingGrade,
                                             containerColor = tokens.successBg,
                                             contentColor = tokens.successInk,
                                         )
@@ -744,9 +792,13 @@ fun TasksActivitiesScreen(
 
     // Student Individual Task Submission Dialog
     submittingTask?.let { target ->
-        var submissionNote by remember(target) { mutableStateOf("") }
+        var submissionNote by remember(target) { mutableStateOf(target.task.submissionAnswer) }
+        var groupName by remember(target) { mutableStateOf(target.task.groupName) }
+        var groupMembers by remember(target) { mutableStateOf(target.task.groupMembers) }
+        var isSubmitting by remember(target) { mutableStateOf(false) }
+        var submitError by remember(target) { mutableStateOf("") }
         AlertDialog(
-            onDismissRequest = { submittingTask = null },
+            onDismissRequest = { if (!isSubmitting) submittingTask = null },
             title = { Text(strings.submitTaskDialogTitle) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -757,27 +809,54 @@ fun TasksActivitiesScreen(
                     )
                     OutlinedTextField(
                         value = submissionNote,
-                        onValueChange = { submissionNote = it },
+                        onValueChange = { if (it.length <= 10_000) submissionNote = it },
                         label = { Text(strings.submitTaskNoteLabel) },
                         placeholder = { Text(strings.submitTaskNoteHint) },
                         minLines = 2,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (target.taskTypeEnum == TaskType.KELOMPOK) {
+                        OutlinedTextField(
+                            value = groupName,
+                            onValueChange = { if (it.length <= 120) groupName = it },
+                            label = { Text(strings.groupNameLabel) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedTextField(
+                            value = groupMembers,
+                            onValueChange = { if (it.length <= 1_000) groupMembers = it },
+                            label = { Text(strings.groupMembersLabel) },
+                            placeholder = { Text(strings.groupMembersPrefix("Alya, Budi")) },
+                            minLines = 2,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (submitError.isNotBlank()) {
+                        Text(submitError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             },
             confirmButton = {
                 Button(
                     onClick = {
-                        onUpdateSubmissionStatus(target.task, SubmissionStatus.DIKUMPULKAN)
-                        submittingTask = null
+                        if (isSubmitting) return@Button
+                        isSubmitting = true
+                        submitError = ""
+                        onSubmitTask(target.task, submissionNote, groupName, groupMembers) { success ->
+                            isSubmitting = false
+                            if (success) submittingTask = null else submitError = strings.assignmentSubmitError
+                        }
                     },
+                    enabled = !isSubmitting && submissionNote.isNotBlank() &&
+                        (target.taskTypeEnum != TaskType.KELOMPOK || (groupName.isNotBlank() && groupMembers.isNotBlank())),
                     shape = RoundedCornerShape(9999.dp),
                 ) {
-                    Text(strings.submitConfirmBtn)
+                    Text(if (isSubmitting) strings.loading else strings.submitConfirmBtn)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { submittingTask = null }) { Text(strings.cancel) }
+                TextButton(onClick = { if (!isSubmitting) submittingTask = null }, enabled = !isSubmitting) { Text(strings.cancel) }
             },
         )
     }
@@ -877,7 +956,7 @@ fun TasksActivitiesScreen(
                     ClassifyComboBox(
                         label = strings.groupStatusLabel,
                         selectedItem = selectedStatus,
-                        items = SubmissionStatus.entries,
+                        items = SubmissionStatus.entries.filterNot { it == SubmissionStatus.DINILAI },
                         itemLabel = { it.localizedLabel(strings) },
                         onSelect = { selectedStatus = it },
                         testTag = "group_form_status_combo",

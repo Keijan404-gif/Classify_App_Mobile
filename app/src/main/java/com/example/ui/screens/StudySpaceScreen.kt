@@ -79,6 +79,7 @@ import com.example.data.FlashcardEntity
 import com.example.data.PeriodicElementEntity
 import com.example.data.StickyNoteEntity
 import com.example.data.StickyNoteTone
+import com.example.data.StudentLearningMaterial
 import com.example.ui.PomodoroMode
 import com.example.ui.StudentUiState
 import com.example.ui.components.ClassifyComboBox
@@ -94,6 +95,7 @@ import com.example.ui.components.classifySubTabTransition
 import com.example.ui.components.pastelCardSubtitleColor
 import com.example.ui.components.pastelCardTitleColor
 import com.example.ui.theme.AppStrings
+import com.example.ui.theme.AppLanguage
 import com.example.ui.theme.ClassifyStrings
 import com.example.ui.theme.ClassifyTheme
 import com.example.ui.theme.ClassifyThemeTokens
@@ -108,6 +110,7 @@ fun StudySpaceScreen(
     onResetPomodoro: () -> Unit,
     onSaveEBook: (EBookEntity) -> Unit,
     onDeleteEBook: (Long) -> Unit,
+    onOpenTeacherMaterial: (StudentLearningMaterial) -> Unit,
     onSaveNote: (String, String, String, String?) -> Unit,
     onDeleteNote: (Long) -> Unit,
     onSaveStickyNote: (Long?, String, String, StickyNoteTone) -> Unit,
@@ -343,6 +346,47 @@ fun StudySpaceScreen(
                 }
 
                 1 -> {
+                    item(key = "teacher_materials_header") {
+                        SectionHeaderRow(
+                            title = if (lang == AppLanguage.EN) "Materials from your teachers" else "Materi dari guru",
+                        )
+                    }
+                    if (uiState.teacherMaterials.isEmpty()) {
+                        item(key = "teacher_materials_empty") {
+                            StudentCard {
+                                Text(
+                                    text = if (lang == AppLanguage.EN) "No class materials have been shared yet." else "Belum ada materi kelas yang dibagikan.",
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                    items(uiState.teacherMaterials, key = { "teacher_material_${it.id}" }) { material ->
+                        StudentCard {
+                            Text(material.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = listOf(material.subject, material.className).filter(String::isNotBlank).joinToString(" • "),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            if (material.summary.isNotBlank()) {
+                                Spacer(modifier = Modifier.height(6.dp))
+                                Text(material.summary, style = MaterialTheme.typography.bodyMedium)
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = material.originalFileName.ifBlank { material.kind.uppercase(Locale.ROOT) },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            OutlinedButton(onClick = { onOpenTeacherMaterial(material) }) {
+                                Text(if (lang == AppLanguage.EN) "Open file" else "Buka file")
+                            }
+                        }
+                    }
                     item {
                         SectionHeaderRow(
                             title = strings.ebookShelfHeader(uiState.ebooks.size),

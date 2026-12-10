@@ -25,6 +25,13 @@ internal class SupabaseSessionStore(context: Context) {
             .apply()
     }
 
+    fun savePushInstallationId(installationId: String) {
+        if (installationId.isBlank()) return
+        preferences.edit().putString(KEY_PUSH_INSTALLATION_ID, installationId).apply()
+    }
+
+    fun readPushInstallationId(): String? = preferences.getString(KEY_PUSH_INSTALLATION_ID, null)
+
     fun readRefreshToken(): String? {
         val encodedIv = preferences.getString(KEY_IV, null) ?: return null
         val encodedCiphertext = preferences.getString(KEY_CIPHERTEXT, null) ?: return null
@@ -74,6 +81,7 @@ internal class SupabaseSessionStore(context: Context) {
         const val KEY_ALIAS = "classify_supabase_refresh_token"
         const val KEY_IV = "refresh_token_iv"
         const val KEY_CIPHERTEXT = "refresh_token_ciphertext"
+        const val KEY_PUSH_INSTALLATION_ID = "push_installation_id"
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val ANDROID_KEYSTORE = "AndroidKeyStore"
         const val TAG_LENGTH_BITS = 128

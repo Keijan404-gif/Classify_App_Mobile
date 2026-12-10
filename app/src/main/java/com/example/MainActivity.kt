@@ -1,6 +1,11 @@
 package com.example
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -30,6 +35,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,6 +48,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.StudentDatabase
 import com.example.data.StudentRepository
+import com.example.data.StudentLearningMaterial
+import com.example.data.StudentAssignmentAttachment
 import com.example.data.SupabaseSessionStore
 import com.example.data.UserPreferencesRepository
 import com.example.ui.MainTab
@@ -65,9 +73,12 @@ import com.example.ui.screens.TasksActivitiesScreen
 import com.example.ui.screens.ValidFeedbackSheet
 import com.example.ui.screens.WelcomeScreen
 import com.example.ui.theme.ClassifyTheme
+import com.example.ui.theme.AppLanguage
 import com.example.ui.theme.LocalAppStrings
 import com.example.ui.theme.stringsFor
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 private enum class RootStage {
     SPLASH,
@@ -89,6 +100,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun StudentAppRoot() {
     val context = LocalContext.current.applicationContext
+    val coroutineScope = rememberCoroutineScope()
     val viewModel: StudentViewModel = viewModel(
         factory = remember(context) {
             val db = StudentDatabase.getInstance(context)
@@ -313,10 +325,22 @@ fun StudentAppRoot() {
                                                         uiState = uiState,
                                                         onToggleTaskComplete = viewModel::toggleTaskComplete,
                                                         onUpdateSubmissionStatus = viewModel::updateSubmissionStatus,
+                                                        onSubmitTask = viewModel::submitTask,
                                                         onToggleSubtaskDone = viewModel::toggleSubtaskDone,
                                                         onSaveGroupSubmission = viewModel::saveGroupSubmission,
                                                         onUpdateGroupStatus = viewModel::updateGroupSubmissionStatus,
                                                         onDeleteGroupSubmission = viewModel::deleteGroupSubmission,
+                                                        onOpenAssignmentAttachment = { attachment: StudentAssignmentAttachment ->
+                                                            openSupabaseStorageFile(
+                                                                context = context,
+                                                                scope = coroutineScope,
+                                                                requestSignedUrl = viewModel::createSignedAssignmentAttachmentUrl,
+                                                                storagePath = attachment.storagePath,
+                                                                contentType = attachment.contentType,
+                                                                title = attachment.originalFileName,
+                                                                language = uiState.prefs.language,
+                                                            )
+                                                        },
                                                         onRefresh = viewModel::refreshWorkspaceData,
                                                     )
 
@@ -327,6 +351,17 @@ fun StudentAppRoot() {
                                                         onResetPomodoro = viewModel::resetPomodoro,
                                                         onSaveEBook = viewModel::saveEBook,
                                                         onDeleteEBook = viewModel::deleteEBook,
+                                                        onOpenTeacherMaterial = { material: StudentLearningMaterial ->
+                                                            openSupabaseStorageFile(
+                                                                context = context,
+                                                                scope = coroutineScope,
+                                                                requestSignedUrl = viewModel::createSignedTeacherMaterialUrl,
+                                                                storagePath = material.storagePath,
+                                                                contentType = material.contentType,
+                                                                title = material.title,
+                                                                language = uiState.prefs.language,
+                                                            )
+                                                        },
                                                         onSaveNote = viewModel::saveStudyNote,
                                                         onDeleteNote = viewModel::deleteStudyNote,
                                                         onSaveStickyNote = viewModel::saveStickyNote,
@@ -434,6 +469,40 @@ fun StudentAppRoot() {
                     onDeleteFeedback = viewModel::deleteFeedback,
                 )
             }
+        }
+    }
+}
+
+private fun openSupabaseStorageFile(
+    context: Context,
+    scope: kotlinx.coroutines.CoroutineScope,
+    requestSignedUrl: suspend (String) -> String,
+    storagePath: String,
+    contentType: String,
+    title: String,
+    language: AppLanguage,
+) {
+    scope.launch {
+        try {
+            val signedUrl = requestSignedUrl(storagePath)
+            val openFile = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(Uri.parse(signedUrl), contentType)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(Intent.createChooser(openFile, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: ActivityNotFoundException) {
+            Toast.makeText(
+                context,
+                if (language == AppLanguage.EN) "No app can open this file." else "Tidak ada aplikasi untuk membuka file ini.",
+                Toast.LENGTH_LONG,
+            ).show()
+        } catch (error: Exception) {
+            Toast.makeText(
+                context,
+                error.message ?: if (language == AppLanguage.EN) "The file could not be opened." else "File tidak dapat dibuka.",
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
 }

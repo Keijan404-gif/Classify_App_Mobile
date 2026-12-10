@@ -200,6 +200,8 @@ interface AppStrings {
     val startWorkingBtn: String
     val submitTaskBtn: String
     val submittedWaitingGrade: String
+    val statusGraded: String
+    val assignmentSubmitError: String
     val submitTaskDialogTitle: String
     val submitTaskNoteLabel: String
     val submitTaskNoteHint: String
@@ -419,6 +421,10 @@ interface AppStrings {
     val toggleTaskDeadline: String
     val toggleExamReminder: String
     val toggleCashReminder: String
+    val enablePushNotificationsBtn: String
+    val pushNotificationsEnabledToast: String
+    val pushNotificationsPermissionDeniedToast: String
+    val pushNotificationsSetupMissingToast: String
     val sendPrepNotifBtn: String
     val notifPermissionDeniedToast: String
     val notifSentToast: String
@@ -626,9 +632,11 @@ private object IndonesianStrings : AppStrings {
     override val startWorkingBtn = "Mulai Kerjakan"
     override val submitTaskBtn = "Kumpulkan Tugas"
     override val submittedWaitingGrade = "Sudah Dikumpulkan • Menunggu Nilai Guru"
+    override val statusGraded = "Sudah Dinilai"
+    override val assignmentSubmitError = "Tugas belum berhasil dikirim. Periksa koneksi lalu coba lagi."
     override val submitTaskDialogTitle = "Kumpulkan Tugas"
-    override val submitTaskNoteLabel = "Catatan / Link Pengumpulan (Opsional)"
-    override val submitTaskNoteHint = "Contoh: Dikerjakan lengkap di buku / link drive"
+    override val submitTaskNoteLabel = "Jawaban / tautan pengumpulan"
+    override val submitTaskNoteHint = "Tulis jawaban atau tautan yang dapat dibuka guru."
     override val submitConfirmBtn = "Kirim & Kumpulkan"
     override val coachPrefix: (String) -> String = { c -> "Pembina: $c" }
     override val groupManagerHeader = "Pengumpulan Tugas Kelompok per Mapel"
@@ -836,6 +844,10 @@ private object IndonesianStrings : AppStrings {
     override val toggleTaskDeadline = "Pengingat Tenggat Tugas"
     override val toggleExamReminder = "Pengingat Ujian"
     override val toggleCashReminder = "Pengingat Pembayaran Uang Kas"
+    override val enablePushNotificationsBtn = "Aktifkan Notifikasi Push"
+    override val pushNotificationsEnabledToast = "Notifikasi push diaktifkan untuk perangkat ini."
+    override val pushNotificationsPermissionDeniedToast = "Izin notifikasi diperlukan untuk menerima push."
+    override val pushNotificationsSetupMissingToast = "Konfigurasi Firebase untuk aplikasi ini belum tersedia."
     override val sendPrepNotifBtn = "Kirim Notifikasi Persiapan Besok"
     override val notifPermissionDeniedToast = "Izin notifikasi ditolak; ringkasan tampil di dalam aplikasi."
     override val notifSentToast = "Notifikasi persiapan besok dikirim!"
@@ -1043,9 +1055,11 @@ private object EnglishStrings : AppStrings {
     override val startWorkingBtn = "Start Working"
     override val submitTaskBtn = "Submit Task"
     override val submittedWaitingGrade = "Submitted • Awaiting Teacher Grade"
+    override val statusGraded = "Graded"
+    override val assignmentSubmitError = "The assignment was not submitted. Check your connection and try again."
     override val submitTaskDialogTitle = "Submit Task"
-    override val submitTaskNoteLabel = "Submission Note / Link (Optional)"
-    override val submitTaskNoteHint = "Example: Completed in notebook / drive link"
+    override val submitTaskNoteLabel = "Answer / submission link"
+    override val submitTaskNoteHint = "Write your answer or paste a link your teacher can open."
     override val submitConfirmBtn = "Send & Submit"
     override val coachPrefix: (String) -> String = { c -> "Coach: $c" }
     override val groupManagerHeader = "Group Task Submissions by Subject"
@@ -1253,6 +1267,10 @@ private object EnglishStrings : AppStrings {
     override val toggleTaskDeadline = "Task Deadline Alerts"
     override val toggleExamReminder = "Exam Reminders"
     override val toggleCashReminder = "Class Cash Reminders"
+    override val enablePushNotificationsBtn = "Enable Push Notifications"
+    override val pushNotificationsEnabledToast = "Push notifications enabled for this device."
+    override val pushNotificationsPermissionDeniedToast = "Notification permission is needed for push alerts."
+    override val pushNotificationsSetupMissingToast = "Firebase is not configured for this app yet."
     override val sendPrepNotifBtn = "Send Tomorrow Prep Notification"
     override val notifPermissionDeniedToast = "Notification permission denied; preview remains inside the app."
     override val notifSentToast = "Tomorrow prep notification sent!"

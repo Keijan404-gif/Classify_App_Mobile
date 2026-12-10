@@ -28,6 +28,8 @@ import com.example.data.ScheduleItemEntity
 import com.example.data.StickyNoteEntity
 import com.example.data.StickyNoteTone
 import com.example.data.StudentPreferences
+import com.example.data.StudentLearningMaterial
+import com.example.data.StudentAssignmentAttachment
 import com.example.data.StudentRepository
 import com.example.data.SupabaseConfig
 import com.example.data.SupabaseStartupSyncResult
@@ -150,6 +152,14 @@ private data class StudyBundle(
     val periodicElements: List<PeriodicElementEntity>,
 )
 
+private data class ContentBundle(
+    val study: StudyBundle,
+    val teacherMaterials: List<StudentLearningMaterial>,
+    val assignmentAttachments: List<StudentAssignmentAttachment>,
+    val feedbacks: List<FeedbackEntity>,
+    val asyncUi: AsyncUiBundle,
+)
+
 private data class AsyncFlagsBundle(
     val isSavingGroup: Boolean,
     val isDeletingAccount: Boolean,
@@ -189,6 +199,8 @@ data class StudentUiState(
     val cashDues: List<CashDueEntity> = emptyList(),
     val savingsGoals: List<SavingsGoalEntity> = emptyList(),
     val ebooks: List<EBookEntity> = emptyList(),
+    val teacherMaterials: List<StudentLearningMaterial> = emptyList(),
+    val assignmentAttachments: List<StudentAssignmentAttachment> = emptyList(),
     val notes: List<StudyNoteEntity> = emptyList(),
     val flashcards: List<FlashcardEntity> = emptyList(),
     val stickyNotes: List<StickyNoteEntity> = emptyList(),
@@ -381,8 +393,12 @@ class StudentViewModel(
         academicFlow,
         activityFlow,
         financeFlow,
-        combine(studyFlow, repo.userFeedback, asyncUiFlow) { study, feedbacks, asyncUi -> Triple(study, feedbacks, asyncUi) },
-    ) { prefs, academic, activity, finance, (study, feedbacks, asyncUi) ->
+        combine(studyFlow, repo.teacherMaterials, repo.assignmentAttachments, repo.userFeedback, asyncUiFlow) { study, teacherMaterials, assignmentAttachments, feedbacks, asyncUi ->
+            ContentBundle(study, teacherMaterials, assignmentAttachments, feedbacks, asyncUi)
+        },
+    ) { prefs, academic, activity, finance, content ->
+        val study = content.study
+        val asyncUi = content.asyncUi
         StudentUiState(
             isReady = true,
             supabaseStartupChecked = asyncUi.supabaseStartupChecked,
@@ -400,11 +416,13 @@ class StudentViewModel(
             cashDues = finance.cashDues,
             savingsGoals = finance.savingsGoals,
             ebooks = study.ebooks,
+            teacherMaterials = content.teacherMaterials,
+            assignmentAttachments = content.assignmentAttachments,
             notes = study.notes,
             flashcards = study.flashcards,
             stickyNotes = study.stickyNotes,
             periodicElements = study.periodicElements,
-            userFeedback = feedbacks,
+            userFeedback = content.feedbacks,
             pomodoro = asyncUi.pomodoro,
             auth = asyncUi.auth,
             holidaySync = asyncUi.holidaySync,
@@ -495,6 +513,12 @@ class StudentViewModel(
             }
         }
     }
+
+    suspend fun createSignedTeacherMaterialUrl(storagePath: String): String =
+        repo.createSignedTeacherMaterialUrl(storagePath)
+
+    suspend fun createSignedAssignmentAttachmentUrl(storagePath: String): String =
+        repo.createSignedAssignmentAttachmentUrl(storagePath)
 
     // Welcome & Auth
     fun setHasSeenWelcome(seen: Boolean) {
@@ -632,6 +656,29 @@ class StudentViewModel(
             if (status == SubmissionStatus.DIKUMPULKAN) {
                 val s = stringsFor(uiState.value.prefs.language)
                 showFeedbackBanner(s.feedbackTaskSubmitted)
+            }
+        }
+    }
+
+    fun submitTask(
+        task: TaskEntity,
+        answer: String,
+        groupName: String,
+        groupMembers: String,
+        onResult: (Boolean) -> Unit,
+    ) {
+        viewModelScope.launch {
+            try {
+                repo.submitTask(task, answer, groupName, groupMembers)
+                val s = stringsFor(uiState.value.prefs.language)
+                showFeedbackBanner(s.feedbackTaskSubmitted)
+                onResult(true)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                val s = stringsFor(uiState.value.prefs.language)
+                showFeedbackBanner(s.assignmentSubmitError, isError = true)
+                onResult(false)
             }
         }
     }

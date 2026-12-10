@@ -29,7 +29,8 @@ enum class TaskType(val label: String) {
 enum class SubmissionStatus(val label: String) {
     BELUM("Belum Dikerjakan"),
     PROSES("Sedang Dikerjakan"),
-    DIKUMPULKAN("Sudah Dikumpulkan");
+    DIKUMPULKAN("Sudah Dikumpulkan"),
+    DINILAI("Sudah Dinilai");
 
     companion object {
         fun fromName(name: String): SubmissionStatus =
@@ -159,6 +160,12 @@ data class TaskEntity(
     val dueDateKey: String,
     val dueTime: String = "23:59",
     val isCompleted: Boolean = false,
+    val remoteAssignmentId: String? = null,
+    val submissionAnswer: String = "",
+    val groupName: String = "",
+    val teacherScore: Double? = null,
+    val assignmentMaxScore: Double? = null,
+    val teacherFeedback: String = "",
 )
 
 @Entity(
