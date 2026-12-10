@@ -100,7 +100,7 @@ fun AcademicScreen(
     var editingPrepBag by remember { mutableStateOf<DayPrepEntity?>(null) }
 
     val availableDays = if (uiState.prefs.includeSaturdaySchool) (1..6).toList() else (1..5).toList()
-    if (selectedDay !in availableDays) selectedDay = 1
+    val activeDay = if (selectedDay in availableDays) selectedDay else 1
 
     val heroInk = pastelCardTitleColor()
     val heroSub = pastelCardSubtitleColor()
@@ -197,7 +197,7 @@ fun AcademicScreen(
                     item(key = "day_pills") {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             items(availableDays) { day ->
-                                val selected = day == selectedDay
+                                val selected = day == activeDay
                                 FilterChip(
                                     selected = selected,
                                     onClick = { selectedDay = day },
@@ -213,7 +213,7 @@ fun AcademicScreen(
                         }
                     }
 
-                    val prep = uiState.prepForDay(selectedDay)
+                    val prep = uiState.prepForDay(activeDay)
                     if (prep != null) {
                         item(key = "day_prep_card") {
                             ClassifyPastelCard(tone = PastelTone.SECONDARY_PASTEL) {
@@ -223,7 +223,7 @@ fun AcademicScreen(
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Text(
-                                        text = strings.prepForDayTitle(DateUtils.dayName(selectedDay, lang)),
+                                        text = strings.prepForDayTitle(DateUtils.dayName(activeDay, lang)),
                                         style = MaterialTheme.typography.titleMedium,
                                         fontWeight = FontWeight.Bold,
                                         color = heroInk,
@@ -319,10 +319,10 @@ fun AcademicScreen(
                     }
 
                     item(key = "lessons_header") {
-                        SectionHeaderRow(title = strings.scheduleForDayHeader(DateUtils.dayName(selectedDay, lang)))
+                        SectionHeaderRow(title = strings.scheduleForDayHeader(DateUtils.dayName(activeDay, lang)))
                     }
 
-                    val dayLessons = uiState.scheduleForDay(selectedDay)
+                    val dayLessons = uiState.scheduleForDay(activeDay)
                     if (dayLessons.isEmpty()) {
                         item {
                             StudentCard {

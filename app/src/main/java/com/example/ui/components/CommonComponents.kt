@@ -340,19 +340,20 @@ fun ClassifyPastelCard(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = ClassifyTheme.tokens
-    val gradientColors = when (tone) {
-        PastelTone.PRIMARY_PASTEL -> listOf(
-            tokens.pastelCardA,
-            tokens.pastelCardA.copy(alpha = 0.86f).let { base ->
-                Brush.linearGradient(listOf(base, tokens.pastelCardB.copy(alpha = 0.45f)))
-            },
+    val brush: Brush = when (tone) {
+        PastelTone.PRIMARY_PASTEL -> Brush.linearGradient(
+            listOf(
+                tokens.pastelCardA.copy(alpha = 0.86f),
+                tokens.pastelCardB.copy(alpha = 0.45f),
+            ),
         )
-        PastelTone.SECONDARY_PASTEL -> listOf(
-            tokens.pastelCardB,
-            Brush.linearGradient(listOf(tokens.pastelCardB, tokens.pastelCardA.copy(alpha = 0.35f))),
+        PastelTone.SECONDARY_PASTEL -> Brush.linearGradient(
+            listOf(
+                tokens.pastelCardB,
+                tokens.pastelCardA.copy(alpha = 0.35f),
+            ),
         )
     }
-    val brush = gradientColors[1] as Brush
     val motifColor = when (tone) {
         PastelTone.PRIMARY_PASTEL -> tokens.pastelMotifA
         PastelTone.SECONDARY_PASTEL -> tokens.pastelMotifB

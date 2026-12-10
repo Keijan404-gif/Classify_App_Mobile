@@ -144,6 +144,13 @@ private data class StudyBundle(
     val periodicElements: List<PeriodicElementEntity>,
 )
 
+private data class AsyncFlagsBundle(
+    val isSavingGroup: Boolean,
+    val isDeletingAccount: Boolean,
+    val feedbackForm: FeedbackFormUiState,
+    val feedbackBanner: FeedbackBannerState?,
+)
+
 private data class AsyncUiBundle(
     val pomodoro: PomodoroState,
     val auth: AuthUiState,
@@ -294,17 +301,17 @@ class StudentViewModel(
             deletingAccountFlow,
             feedbackFormFlow,
             feedbackBannerFlow,
-        ) { g, d, ff, fb -> listOf(g, d, ff, fb) },
+        ) { g, d, ff, fb -> AsyncFlagsBundle(g, d, ff, fb) },
     ) { pomo, auth, holiday, dict, extra ->
         AsyncUiBundle(
             pomodoro = pomo,
             auth = auth,
             holidaySync = holiday,
             dictionary = dict,
-            isSavingGroup = extra[0] as Boolean,
-            isDeletingAccount = extra[1] as Boolean,
-            feedbackForm = extra[2] as FeedbackFormUiState,
-            feedbackBanner = extra[3] as FeedbackBannerState?,
+            isSavingGroup = extra.isSavingGroup,
+            isDeletingAccount = extra.isDeletingAccount,
+            feedbackForm = extra.feedbackForm,
+            feedbackBanner = extra.feedbackBanner,
         )
     }
 

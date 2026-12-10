@@ -438,7 +438,7 @@ fun PeriodicTablePanel(
         Spacer(modifier = Modifier.height(12.dp))
 
         val matchingNumbers = remember(filtered) { filtered.map { it.atomicNumber }.toSet() }
-        val isFiltering = query.isNotBlank() || selectedCategory != allLabel
+        val isFiltering = query.isNotBlank() || activeCategory != allLabel
 
         val lanthanides = remember(elements) {
             elements.filter { it.atomicNumber in 58..71 }.sortedBy { it.atomicNumber }

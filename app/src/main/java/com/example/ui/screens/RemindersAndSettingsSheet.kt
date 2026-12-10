@@ -3,6 +3,8 @@ package com.example.ui.screens
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -70,10 +72,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -352,7 +352,6 @@ fun PersonalizationSheet(
     val strings = ClassifyStrings.current
     val tokens = ClassifyTheme.tokens
     val context = LocalContext.current
-    val clipboard = LocalClipboardManager.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var nameDraft by remember(uiState.prefs.userName) { mutableStateOf(uiState.prefs.userName) }
     var showDeleteConfirmDialog by remember { mutableStateOf(false) }
@@ -563,7 +562,8 @@ fun PersonalizationSheet(
                     OutlinedButton(
                         onClick = {
                             val json = exportBackupJson()
-                            clipboard.setText(AnnotatedString(json))
+                            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                            cm?.setPrimaryClip(ClipData.newPlainText("Classify Backup", json))
                             Toast.makeText(context, strings.jsonCopiedToast, Toast.LENGTH_SHORT).show()
                         },
                         shape = RoundedCornerShape(9999.dp),
