@@ -206,6 +206,7 @@ interface AppStrings {
     val submitTaskDialogTitle: String
     val submitTaskNoteLabel: String
     val submitTaskNoteHint: String
+    val submitTaskAnswerRequired: String
     val submitConfirmBtn: String
     val coachPrefix: (String) -> String
     // Group Submission per Subject
@@ -617,7 +618,7 @@ private object IndonesianStrings : AppStrings {
     override val tasksTitle = "Tugas & Kegiatan"
     override val tasksProgressLabel = "Progres Pengumpulan"
     override val tasksCompletedRatio: (Int, Int) -> String = { done, total -> "$done / $total Tugas Selesai" }
-    override val tasksProgressDesc = "Kelola tugas individu, pengumpulan tugas kelompok per mapel, dan jadwal ekskul."
+    override val tasksProgressDesc = "Pantau tugas individu, tugas kelompok dari guru, dan jadwal ekskul."
     override val taskTabAll = "Semua"
     override val taskTabIndividual = "Individu"
     override val taskTabGroup = "Kelompok"
@@ -639,6 +640,7 @@ private object IndonesianStrings : AppStrings {
     override val submitTaskDialogTitle = "Kumpulkan Tugas"
     override val submitTaskNoteLabel = "Jawaban / tautan pengumpulan"
     override val submitTaskNoteHint = "Tulis jawaban atau tautan yang dapat dibuka guru."
+    override val submitTaskAnswerRequired = "Jawaban / tautan pengumpulan wajib diisi sebelum mengumpulkan."
     override val submitConfirmBtn = "Kirim & Kumpulkan"
     override val coachPrefix: (String) -> String = { c -> "Pembina: $c" }
     override val groupManagerHeader = "Pengumpulan Tugas Kelompok per Mapel"
@@ -1041,7 +1043,7 @@ private object EnglishStrings : AppStrings {
     override val tasksTitle = "Tasks & Activities"
     override val tasksProgressLabel = "Submission Progress"
     override val tasksCompletedRatio: (Int, Int) -> String = { done, total -> "$done / $total Tasks Done" }
-    override val tasksProgressDesc = "Manage individual work, per-subject group submissions, and club schedules."
+    override val tasksProgressDesc = "Track individual work, teacher-assigned group tasks, and club schedules."
     override val taskTabAll = "All"
     override val taskTabIndividual = "Individual"
     override val taskTabGroup = "Group"
@@ -1063,6 +1065,7 @@ private object EnglishStrings : AppStrings {
     override val submitTaskDialogTitle = "Submit Task"
     override val submitTaskNoteLabel = "Answer / submission link"
     override val submitTaskNoteHint = "Write your answer or paste a link your teacher can open."
+    override val submitTaskAnswerRequired = "Answer or submission link is required before submitting."
     override val submitConfirmBtn = "Send & Submit"
     override val coachPrefix: (String) -> String = { c -> "Coach: $c" }
     override val groupManagerHeader = "Group Task Submissions by Subject"

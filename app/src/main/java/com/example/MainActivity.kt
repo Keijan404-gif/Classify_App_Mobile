@@ -343,9 +343,6 @@ fun StudentAppRoot() {
                                                         onUpdateSubmissionStatus = viewModel::updateSubmissionStatus,
                                                         onSubmitTask = viewModel::submitTask,
                                                         onToggleSubtaskDone = viewModel::toggleSubtaskDone,
-                                                        onSaveGroupSubmission = viewModel::saveGroupSubmission,
-                                                        onUpdateGroupStatus = viewModel::updateGroupSubmissionStatus,
-                                                        onDeleteGroupSubmission = viewModel::deleteGroupSubmission,
                                                         onOpenAssignmentAttachment = { attachment: StudentAssignmentAttachment ->
                                                             openSupabaseStorageFile(
                                                                 context = context,

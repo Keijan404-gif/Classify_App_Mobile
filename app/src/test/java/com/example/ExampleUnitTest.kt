@@ -1,8 +1,12 @@
 package com.example
 
 import com.example.data.FinanceTxEntity
+import com.example.data.GroupSubmissionEntity
 import com.example.data.SavingsGoalEntity
 import com.example.data.StudentPreferences
+import com.example.data.TaskEntity
+import com.example.data.TaskType
+import com.example.data.TaskWithSubtasks
 import com.example.ui.StudentUiState
 import org.junit.Assert.*
 import org.junit.Test
@@ -46,5 +50,32 @@ class ExampleUnitTest {
     assertEquals(305_000L, state.savingsBalance)
     assertEquals(500_000L, state.savingsTargetTotal)
     assertEquals(195_000L, state.savingsRemainingTotal)
+  }
+
+  @Test
+  fun groupTasksCount_comesFromTeacherAssignedTasksOnly() {
+    val state = StudentUiState(
+      tasks = listOf(
+        TaskWithSubtasks(
+          task = TaskEntity(id = 1L, title = "Latihan", subject = "Fisika", taskType = TaskType.INDIVIDU.name, dueDateKey = "2026-12-12", isCompleted = false),
+          subtasks = emptyList(),
+        ),
+        TaskWithSubtasks(
+          task = TaskEntity(id = 2L, title = "Proyek Praktikum", subject = "Kimia", taskType = TaskType.KELOMPOK.name, dueDateKey = "2026-12-14", isCompleted = false),
+          subtasks = emptyList(),
+        ),
+        TaskWithSubtasks(
+          task = TaskEntity(id = 3L, title = "Presentasi", subject = "Biologi", taskType = TaskType.KELOMPOK.name, dueDateKey = "2026-12-15", isCompleted = true),
+          subtasks = emptyList(),
+        ),
+      ),
+      groupSubmissions = listOf(
+        GroupSubmissionEntity(id = 10L, subject = "Sejarah", taskTitle = "Legacy", groupName = "G1", members = "A, B", dueDateKey = "2026-12-10", updatedAtKey = "2026-12-10"),
+      ),
+    )
+
+    assertEquals(2, state.pendingTasks.size)
+    assertEquals(1, state.pendingGroupCount)
+    assertEquals(listOf("Biologi", "Fisika", "Kimia"), state.knownSubjects)
   }
 }

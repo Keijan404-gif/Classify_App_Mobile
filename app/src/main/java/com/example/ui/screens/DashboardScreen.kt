@@ -176,7 +176,7 @@ fun DashboardScreen(
                                 contentDescription = strings.remindersButtonDesc,
                                 onClick = onOpenReminders,
                                 testTag = "open_reminders_button",
-                                badgeCount = uiState.pendingTasks.size + uiState.pendingGroupCount,
+                                badgeCount = uiState.pendingTasks.size,
                             )
                             TopBarIconButton(
                                 icon = Icons.Outlined.Settings,
@@ -352,8 +352,8 @@ fun DashboardScreen(
                     ) {
                         MetricTile(
                             title = strings.tasksThisWeekTitle,
-                            value = strings.activeCount(weekTasks.size + uiState.pendingGroupCount),
-                            subtitle = strings.pendingTasksSub(uiState.pendingTasks.size + uiState.pendingGroupCount),
+                            value = strings.activeCount(weekTasks.size),
+                            subtitle = strings.pendingTasksSub(uiState.pendingTasks.size),
                             icon = Icons.AutoMirrored.Outlined.Assignment,
                             accentColor = MaterialTheme.colorScheme.primary,
                             accentSoft = MaterialTheme.colorScheme.primaryContainer,
@@ -575,7 +575,13 @@ fun DashboardScreen(
                                 modifier = Modifier
                                     .size(26.dp)
                                     .clip(CircleShape)
-                                    .clickable { onToggleTaskComplete(item.task) },
+                                    .clickable {
+                                        if (!item.task.isCompleted && (item.task.submissionAnswer.isBlank() || !item.task.remoteAssignmentId.isNullOrBlank())) {
+                                            onNavigateTab(MainTab.TASKS)
+                                        } else {
+                                            onToggleTaskComplete(item.task)
+                                        }
+                                    },
                             )
                             Column(
                                 modifier = Modifier.weight(1f),

@@ -167,6 +167,7 @@ class StudentRepository internal constructor(
     suspend fun toggleTaskComplete(task: TaskEntity) {
         if (!task.remoteAssignmentId.isNullOrBlank()) return
         val nextDone = !task.isCompleted
+        if (nextDone && task.submissionAnswer.isBlank()) return
         val nextStatus = if (nextDone) SubmissionStatus.DIKUMPULKAN.name else SubmissionStatus.BELUM.name
         dao.updateTaskCompletion(task.id, nextDone, nextStatus)
     }

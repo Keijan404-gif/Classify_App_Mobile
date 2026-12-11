@@ -38,6 +38,7 @@ import com.example.data.StudyNoteEntity
 import com.example.data.SubmissionStatus
 import com.example.data.SubtaskEntity
 import com.example.data.TaskEntity
+import com.example.data.TaskType
 import com.example.data.TaskWithSubtasks
 import com.example.data.UserPreferencesRepository
 import com.example.data.WeekType
@@ -266,10 +267,10 @@ data class StudentUiState(
         get() = tasks.filter { !it.task.isCompleted }
 
     val pendingGroupCount: Int
-        get() = groupSubmissions.count { it.statusEnum != SubmissionStatus.DIKUMPULKAN }
+        get() = tasks.count { it.taskTypeEnum == TaskType.KELOMPOK && !it.task.isCompleted }
 
     val knownSubjects: List<String>
-        get() = (schedule.map { it.subject } + grades.map { it.subject } + groupSubmissions.map { it.subject })
+        get() = (schedule.map { it.subject } + grades.map { it.subject } + tasks.map { it.task.subject })
             .map { it.trim() }
             .filter { it.isNotBlank() && !it.startsWith("Upacara", ignoreCase = true) }
             .distinct()
@@ -683,16 +684,20 @@ class StudentViewModel(
         groupMembers: String,
         onResult: (Boolean) -> Unit,
     ) {
+        val s = stringsFor(uiState.value.prefs.language)
+        if (answer.isBlank()) {
+            showFeedbackBanner(s.submitTaskAnswerRequired, isError = true)
+            onResult(false)
+            return
+        }
         viewModelScope.launch {
             try {
                 repo.submitTask(task, answer, groupName, groupMembers)
-                val s = stringsFor(uiState.value.prefs.language)
                 showFeedbackBanner(s.feedbackTaskSubmitted)
                 onResult(true)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                val s = stringsFor(uiState.value.prefs.language)
                 showFeedbackBanner(s.assignmentSubmitError, isError = true)
                 onResult(false)
             }
