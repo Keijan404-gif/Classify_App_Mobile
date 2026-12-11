@@ -207,7 +207,14 @@ private fun AssignmentTaskCard(
             )
         }
 
-        if (task.groupName.isNotBlank() || task.groupMembers.isNotBlank()) {
+        if (task.taskType == TaskType.KELOMPOK.name && task.remoteAssignmentId?.isNotBlank() == true && task.groupName.isBlank()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = if (strings.lang == AppLanguage.ID) "Guru belum menempatkan Anda ke kelompok untuk tugas ini." else "Your teacher has not assigned you to a group for this assignment yet.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        } else if (task.groupName.isNotBlank() || task.groupMembers.isNotBlank()) {
             Spacer(modifier = Modifier.height(10.dp))
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (task.groupName.isNotBlank()) {
@@ -221,6 +228,18 @@ private fun AssignmentTaskCard(
                     )
                 }
             }
+        }
+        if (task.taskType == TaskType.KELOMPOK.name && task.representativeName.isNotBlank()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = if (task.submittedByCurrentUser) {
+                    if (strings.lang == AppLanguage.ID) "Dikumpulkan oleh Anda" else "Submitted by you"
+                } else {
+                    if (strings.lang == AppLanguage.ID) "Dikumpulkan oleh ${task.representativeName}" else "Submitted by ${task.representativeName}"
+                },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         if (item.subtasks.isNotEmpty()) {
@@ -321,7 +340,10 @@ private fun AssignmentTaskCard(
                     Text(strings.startWorkingBtn, style = MaterialTheme.typography.labelMedium)
                 }
             }
-            if (item.statusEnum != SubmissionStatus.DIKUMPULKAN && item.statusEnum != SubmissionStatus.DINILAI) {
+            val canResubmit = task.allowResubmission && item.statusEnum == SubmissionStatus.DIKUMPULKAN
+            val isUnassignedManagedGroup = task.taskType == TaskType.KELOMPOK.name &&
+                task.remoteAssignmentId?.isNotBlank() == true && task.groupName.isBlank()
+            if ((item.statusEnum != SubmissionStatus.DIKUMPULKAN && item.statusEnum != SubmissionStatus.DINILAI || canResubmit) && !isUnassignedManagedGroup) {
                 Button(
                     onClick = { onSubmit(item) },
                     shape = RoundedCornerShape(9999.dp),
@@ -575,6 +597,7 @@ fun TasksActivitiesScreen(
         var submissionNote by remember(target) { mutableStateOf(target.task.submissionAnswer) }
         var groupName by remember(target) { mutableStateOf(target.task.groupName) }
         var groupMembers by remember(target) { mutableStateOf(target.task.groupMembers) }
+        val isTeacherManagedGroup = target.task.taskType == TaskType.KELOMPOK.name && target.task.remoteAssignmentId?.isNotBlank() == true
         var isSubmitting by remember(target) { mutableStateOf(false) }
         var submitError by remember(target) { mutableStateOf("") }
         AlertDialog(
@@ -612,21 +635,34 @@ fun TasksActivitiesScreen(
                             .testTag("submit_task_answer_input"),
                     )
                     if (target.taskTypeEnum == TaskType.KELOMPOK) {
-                        OutlinedTextField(
-                            value = groupName,
-                            onValueChange = { if (it.length <= 120) groupName = it },
-                            label = { Text(strings.groupNameLabel) },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        OutlinedTextField(
-                            value = groupMembers,
-                            onValueChange = { if (it.length <= 1_000) groupMembers = it },
-                            label = { Text(strings.groupMembersLabel) },
-                            placeholder = { Text(strings.groupMembersPrefix("Alya, Budi")) },
-                            minLines = 2,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        if (isTeacherManagedGroup) {
+                            if (target.task.groupName.isBlank()) {
+                                Text(
+                                    text = if (strings.lang == AppLanguage.ID) "Guru belum menempatkan Anda ke kelompok untuk tugas ini." else "Your teacher has not assigned you to a group for this assignment yet.",
+                                    color = MaterialTheme.colorScheme.error,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                            } else {
+                                Text("${strings.groupNameLabel}: ${target.task.groupName}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                if (target.task.groupMembers.isNotBlank()) Text(strings.groupMembersPrefix(target.task.groupMembers), style = MaterialTheme.typography.bodySmall)
+                            }
+                        } else {
+                            OutlinedTextField(
+                                value = groupName,
+                                onValueChange = { if (it.length <= 120) groupName = it },
+                                label = { Text(strings.groupNameLabel) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            OutlinedTextField(
+                                value = groupMembers,
+                                onValueChange = { if (it.length <= 1_000) groupMembers = it },
+                                label = { Text(strings.groupMembersLabel) },
+                                placeholder = { Text(strings.groupMembersPrefix("Alya, Budi")) },
+                                minLines = 2,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                     if (submitError.isNotBlank()) {
                         Text(submitError, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
@@ -649,7 +685,7 @@ fun TasksActivitiesScreen(
                         }
                     },
                     enabled = !isSubmitting && submissionNote.isNotBlank() &&
-                        (target.taskTypeEnum != TaskType.KELOMPOK || (groupName.isNotBlank() && groupMembers.isNotBlank())),
+                        (target.taskTypeEnum != TaskType.KELOMPOK || if (isTeacherManagedGroup) target.task.groupName.isNotBlank() else (groupName.isNotBlank() && groupMembers.isNotBlank())),
                     shape = RoundedCornerShape(9999.dp),
                     modifier = Modifier.testTag("submit_task_confirm_btn"),
                 ) {

@@ -111,7 +111,9 @@ class StudentRepository internal constructor(
         } catch (_: SupabaseSessionExpiredException) {
             SupabaseStartupSyncResult.NeedsSignIn
         } catch (error: SupabaseStudentApiException) {
-            if (error.statusCode in 400..499 || error.errorCode in setOf("P0001", "42501")) {
+            if (error.errorCode == "PGRST202" || error.statusCode == 404) {
+                SupabaseStartupSyncResult.Unavailable
+            } else if (error.statusCode in 400..499 || error.errorCode in setOf("P0001", "42501")) {
                 SupabaseStartupSyncResult.NeedsSignIn
             } else {
                 SupabaseStartupSyncResult.Unavailable
@@ -182,14 +184,19 @@ class StudentRepository internal constructor(
         require(cleanAnswer.isNotEmpty()) { "Write an answer before submitting." }
         require(cleanAnswer.length <= 10_000) { "The answer is too long." }
 
+        var representativeName = task.representativeName
+        var submissionSubmittedAt = task.submissionSubmittedAt
+        val isManagedRemoteGroup = !task.remoteAssignmentId.isNullOrBlank() && task.taskType == TaskType.KELOMPOK.name
         task.remoteAssignmentId?.takeIf(String::isNotBlank)?.let { assignmentId ->
             check(SupabaseConfig.isConfigured) { "Supabase is not configured." }
-            supabaseStudentApi.submitAssignment(
+            val result = supabaseStudentApi.submitAssignment(
                 assignmentId = assignmentId,
                 answer = cleanAnswer,
-                groupName = groupName,
-                groupMembers = groupMembers,
+                groupName = if (isManagedRemoteGroup) task.groupName else groupName,
+                groupMembers = if (isManagedRemoteGroup) task.groupMembers else groupMembers,
             )
+            representativeName = result.optString("representativeName").ifBlank { representativeName }
+            submissionSubmittedAt = result.optString("submittedAt").takeIf { it.isNotBlank() && it != "null" }
         }
 
         dao.updateTask(
@@ -197,8 +204,11 @@ class StudentRepository internal constructor(
                 submissionStatus = SubmissionStatus.DIKUMPULKAN.name,
                 isCompleted = true,
                 submissionAnswer = cleanAnswer,
-                groupName = groupName.trim(),
-                groupMembers = groupMembers.trim(),
+                groupName = if (isManagedRemoteGroup) task.groupName else groupName.trim(),
+                groupMembers = if (isManagedRemoteGroup) task.groupMembers else groupMembers.trim(),
+                representativeName = representativeName,
+                submittedByCurrentUser = task.remoteAssignmentId?.isNotBlank() == true,
+                submissionSubmittedAt = submissionSubmittedAt,
                 teacherScore = null,
                 teacherFeedback = "",
             ),
