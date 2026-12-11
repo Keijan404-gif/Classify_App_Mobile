@@ -188,6 +188,7 @@ interface AppStrings {
     val taskTabAll: String
     val taskTabIndividual: String
     val taskTabGroup: String
+    val teacherGroupAssignmentsHeader: String
     val taskTabEkskul: String
     val taskTypeIndividual: String
     val taskTypeGroup: String
@@ -620,6 +621,7 @@ private object IndonesianStrings : AppStrings {
     override val taskTabAll = "Semua"
     override val taskTabIndividual = "Individu"
     override val taskTabGroup = "Kelompok"
+    override val teacherGroupAssignmentsHeader = "Tugas Kelompok dari Guru"
     override val taskTabEkskul = "Ekskul"
     override val taskTypeIndividual = "Individu"
     override val taskTypeGroup = "Kelompok"
@@ -1043,6 +1045,7 @@ private object EnglishStrings : AppStrings {
     override val taskTabAll = "All"
     override val taskTabIndividual = "Individual"
     override val taskTabGroup = "Group"
+    override val teacherGroupAssignmentsHeader = "Teacher-assigned group tasks"
     override val taskTabEkskul = "Clubs"
     override val taskTypeIndividual = "Individual"
     override val taskTypeGroup = "Group"

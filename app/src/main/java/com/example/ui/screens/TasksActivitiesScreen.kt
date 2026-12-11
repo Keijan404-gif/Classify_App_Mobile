@@ -96,6 +96,250 @@ private fun SubmissionStatus.localizedLabel(s: AppStrings): String = when (this)
 }
 
 @Composable
+private fun AssignmentTaskCard(
+    item: TaskWithSubtasks,
+    uiState: StudentUiState,
+    onToggleTaskComplete: (TaskEntity) -> Unit,
+    onUpdateSubmissionStatus: (TaskEntity, SubmissionStatus) -> Unit,
+    onSubmit: (TaskWithSubtasks) -> Unit,
+    onToggleSubtaskDone: (SubtaskEntity) -> Unit,
+    onOpenAssignmentAttachment: (StudentAssignmentAttachment) -> Unit,
+) {
+    val strings = ClassifyStrings.current
+    val tokens = ClassifyTheme.tokens
+    val lang = uiState.prefs.language
+    val task = item.task
+    val (statusBg, statusFg) = when (item.statusEnum) {
+        SubmissionStatus.DIKUMPULKAN, SubmissionStatus.DINILAI -> tokens.successBg to tokens.successInk
+        SubmissionStatus.PROSES -> tokens.warningBg to tokens.warningInk
+        SubmissionStatus.BELUM -> tokens.infoBg to tokens.infoInk
+    }
+    val dueFormatted = "${DateUtils.formatFullDate(task.dueDateKey, lang)} • ${DateUtils.formatTimeForDisplay(task.dueTime, uiState.prefs.use24HourFormat)}"
+    val deadlineInk = if (task.isCompleted) tokens.successInk else tokens.warningInk
+    val attachment = uiState.assignmentAttachments.firstOrNull {
+        it.assignmentId == task.remoteAssignmentId
+    }
+
+    StudentCard {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StatusPill(
+                text = if (item.taskTypeEnum == TaskType.KELOMPOK) strings.taskTypeGroup else strings.taskTypeIndividual,
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                icon = if (item.taskTypeEnum == TaskType.KELOMPOK) Icons.Outlined.Group else Icons.Outlined.Person,
+            )
+            StatusPill(
+                text = item.statusEnum.localizedLabel(strings),
+                containerColor = statusBg,
+                contentColor = statusFg,
+            )
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            verticalAlignment = Alignment.Top,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(
+                imageVector = if (task.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                contentDescription = strings.markDoneDesc,
+                tint = if (task.isCompleted) tokens.successInk else MaterialTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(top = 2.dp)
+                    .size(26.dp)
+                    .clip(CircleShape)
+                    .clickable { onToggleTaskComplete(task) },
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(5.dp),
+            ) {
+                Text(
+                    text = task.title,
+                    style = MaterialTheme.typography.titleMedium.copy(lineHeight = 23.sp),
+                    fontWeight = FontWeight.Bold,
+                    textDecoration = if (task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
+                )
+                Text(
+                    text = task.subject,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(12.dp))
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = if (task.isCompleted) tokens.successBg else tokens.warningBg,
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.CalendarToday,
+                    contentDescription = null,
+                    tint = deadlineInk,
+                    modifier = Modifier.size(14.dp),
+                )
+                Text(
+                    text = strings.duePrefix(dueFormatted),
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = deadlineInk,
+                )
+            }
+        }
+
+        if (task.notes.isNotBlank()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = task.notes,
+                style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (task.groupName.isNotBlank() || task.groupMembers.isNotBlank()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (task.groupName.isNotBlank()) {
+                    Text("${strings.groupNameLabel}: ${task.groupName}", style = MaterialTheme.typography.bodySmall)
+                }
+                if (task.groupMembers.isNotBlank()) {
+                    Text(
+                        text = strings.groupMembersPrefix(task.groupMembers),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+
+        if (item.subtasks.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    item.subtasks.forEach { subtask ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onToggleSubtaskDone(subtask) }
+                                .padding(vertical = 4.dp, horizontal = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Icon(
+                                imageVector = if (subtask.isDone) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                contentDescription = null,
+                                tint = if (subtask.isDone) tokens.successInk else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = subtask.title,
+                                style = MaterialTheme.typography.bodyMedium,
+                                textDecoration = if (subtask.isDone) TextDecoration.LineThrough else TextDecoration.None,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        if (attachment != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(onClick = { onOpenAssignmentAttachment(attachment) }) {
+                Text(if (lang == AppLanguage.EN) "Open assignment file" else "Buka lampiran tugas")
+            }
+            Text(
+                text = attachment.originalFileName,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (task.teacherScore != null || task.teacherFeedback.isNotBlank()) {
+            Spacer(modifier = Modifier.height(10.dp))
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    task.teacherScore?.let { score ->
+                        val maximum = task.assignmentMaxScore?.let { " / $it" }.orEmpty()
+                        Text(
+                            "${strings.statusGraded}: $score$maximum",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                    if (task.teacherFeedback.isNotBlank()) {
+                        Text(task.teacherFeedback, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(14.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (item.statusEnum == SubmissionStatus.BELUM) {
+                OutlinedButton(
+                    onClick = { onUpdateSubmissionStatus(task, SubmissionStatus.PROSES) },
+                    shape = RoundedCornerShape(9999.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                ) {
+                    Text(strings.startWorkingBtn, style = MaterialTheme.typography.labelMedium)
+                }
+            }
+            if (item.statusEnum != SubmissionStatus.DIKUMPULKAN && item.statusEnum != SubmissionStatus.DINILAI) {
+                Button(
+                    onClick = { onSubmit(item) },
+                    shape = RoundedCornerShape(9999.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                    ),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    modifier = Modifier.testTag("submit_task_${task.id}"),
+                ) {
+                    Text(strings.submitTaskBtn, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                }
+            } else {
+                StatusPill(
+                    text = if (item.statusEnum == SubmissionStatus.DINILAI) strings.statusGraded else strings.submittedWaitingGrade,
+                    containerColor = tokens.successBg,
+                    contentColor = tokens.successInk,
+                )
+            }
+        }
+    }
+}
+
+@Composable
 fun TasksActivitiesScreen(
     uiState: StudentUiState,
     onToggleTaskComplete: (TaskEntity) -> Unit,
@@ -316,6 +560,23 @@ fun TasksActivitiesScreen(
                 }
 
                 2 -> {
+                    if (filteredTasks.isNotEmpty()) {
+                        item(key = "teacher_group_assignments_header") {
+                            SectionHeaderRow(title = strings.teacherGroupAssignmentsHeader)
+                        }
+                        items(filteredTasks, key = { "teacher_assignment_${it.task.id}" }) { item ->
+                            AssignmentTaskCard(
+                                item = item,
+                                uiState = uiState,
+                                onToggleTaskComplete = onToggleTaskComplete,
+                                onUpdateSubmissionStatus = onUpdateSubmissionStatus,
+                                onSubmit = { submittingTask = it },
+                                onToggleSubtaskDone = onToggleSubtaskDone,
+                                onOpenAssignmentAttachment = onOpenAssignmentAttachment,
+                            )
+                        }
+                    }
+
                     // Subject-Isolated Group Task Submissions Manager
                     item(key = "group_manager_header") {
                         SectionHeaderRow(
@@ -554,230 +815,15 @@ fun TasksActivitiesScreen(
                         }
                     } else {
                         items(filteredTasks, key = { it.task.id }) { item ->
-                            val (statusBg, statusFg) = when (item.statusEnum) {
-                                SubmissionStatus.DIKUMPULKAN -> tokens.successBg to tokens.successInk
-                                SubmissionStatus.DINILAI -> tokens.successBg to tokens.successInk
-                                SubmissionStatus.PROSES -> tokens.warningBg to tokens.warningInk
-                                SubmissionStatus.BELUM -> tokens.infoBg to tokens.infoInk
-                            }
-                            StudentCard {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    StatusPill(
-                                        text = if (item.taskTypeEnum == TaskType.KELOMPOK) strings.taskTypeGroup else strings.taskTypeIndividual,
-                                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                                        icon = if (item.taskTypeEnum == TaskType.KELOMPOK) Icons.Outlined.Group else Icons.Outlined.Person,
-                                    )
-                                    StatusPill(
-                                        text = item.statusEnum.localizedLabel(strings),
-                                        containerColor = statusBg,
-                                        contentColor = statusFg,
-                                    )
-                                }
-
-                                Spacer(modifier = Modifier.height(14.dp))
-
-                                Row(
-                                    verticalAlignment = Alignment.Top,
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                ) {
-                                    Icon(
-                                        imageVector = if (item.task.isCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                        contentDescription = strings.markDoneDesc,
-                                        tint = if (item.task.isCompleted) tokens.successInk else MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier
-                                            .padding(top = 2.dp)
-                                            .size(26.dp)
-                                            .clip(CircleShape)
-                                            .clickable { onToggleTaskComplete(item.task) },
-                                    )
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                                    ) {
-                                        Text(
-                                            text = item.task.title,
-                                            style = MaterialTheme.typography.titleMedium.copy(lineHeight = 23.sp),
-                                            fontWeight = FontWeight.Bold,
-                                            textDecoration = if (item.task.isCompleted) TextDecoration.LineThrough else TextDecoration.None,
-                                        )
-                                        Text(
-                                            text = item.task.subject,
-                                            style = MaterialTheme.typography.bodySmall,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(12.dp))
-
-                                val dueFormatted = "${DateUtils.formatFullDate(item.task.dueDateKey, lang)} • ${DateUtils.formatTimeForDisplay(item.task.dueTime, uiState.prefs.use24HourFormat)}"
-                                val deadlineInk = if (item.task.isCompleted) tokens.successInk else tokens.warningInk
-                                Surface(
-                                    shape = RoundedCornerShape(12.dp),
-                                    color = if (item.task.isCompleted) tokens.successBg else tokens.warningBg,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.CalendarToday,
-                                            contentDescription = null,
-                                            tint = deadlineInk,
-                                            modifier = Modifier.size(14.dp),
-                                        )
-                                        Text(
-                                            text = strings.duePrefix(dueFormatted),
-                                            style = MaterialTheme.typography.labelMedium,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = deadlineInk,
-                                        )
-                                    }
-                                }
-
-                                if (item.task.notes.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Text(
-                                        text = item.task.notes,
-                                        style = MaterialTheme.typography.bodyMedium.copy(lineHeight = 21.sp),
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-
-                                val assignmentAttachment = uiState.assignmentAttachments.firstOrNull {
-                                    it.assignmentId == item.task.remoteAssignmentId
-                                }
-                                if (assignmentAttachment != null) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    OutlinedButton(onClick = { onOpenAssignmentAttachment(assignmentAttachment) }) {
-                                        Text(if (lang == AppLanguage.EN) "Open assignment file" else "Buka lampiran tugas")
-                                    }
-                                    Text(
-                                        text = assignmentAttachment.originalFileName,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-
-                                if (item.taskTypeEnum == TaskType.KELOMPOK && item.task.groupMembers.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(8.dp))
-                                    Text(
-                                        text = strings.groupMembersPrefix(item.task.groupMembers),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.Medium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-
-                                if (item.task.groupName.isNotBlank() || item.task.teacherScore != null || item.task.teacherFeedback.isNotBlank()) {
-                                    Spacer(modifier = Modifier.height(10.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(12.dp),
-                                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(12.dp),
-                                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                                        ) {
-                                            if (item.task.groupName.isNotBlank()) {
-                                                Text("${strings.groupNameLabel}: ${item.task.groupName}", style = MaterialTheme.typography.bodySmall)
-                                            }
-                                            item.task.teacherScore?.let { score ->
-                                                val maximum = item.task.assignmentMaxScore?.let { " / $it" }.orEmpty()
-                                                Text("${strings.statusGraded}: $score$maximum", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                                            }
-                                            if (item.task.teacherFeedback.isNotBlank()) {
-                                                Text(item.task.teacherFeedback, style = MaterialTheme.typography.bodyMedium)
-                                            }
-                                        }
-                                    }
-                                }
-
-                                if (item.subtasks.isNotEmpty()) {
-                                    Spacer(modifier = Modifier.height(12.dp))
-                                    Surface(
-                                        shape = RoundedCornerShape(14.dp),
-                                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.50f),
-                                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.45f)),
-                                        modifier = Modifier.fillMaxWidth(),
-                                    ) {
-                                        Column(
-                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                                        ) {
-                                            item.subtasks.forEach { st ->
-                                                Row(
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .clip(RoundedCornerShape(10.dp))
-                                                        .clickable { onToggleSubtaskDone(st) }
-                                                        .padding(vertical = 4.dp, horizontal = 4.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                                ) {
-                                                    Icon(
-                                                        imageVector = if (st.isDone) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
-                                                        contentDescription = null,
-                                                        tint = if (st.isDone) tokens.successInk else MaterialTheme.colorScheme.onSurfaceVariant,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                    Text(
-                                                        text = st.title,
-                                                        style = MaterialTheme.typography.bodyMedium,
-                                                        textDecoration = if (st.isDone) TextDecoration.LineThrough else TextDecoration.None,
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-
-                                Spacer(modifier = Modifier.height(14.dp))
-
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    if (item.statusEnum == SubmissionStatus.BELUM) {
-                                        OutlinedButton(
-                                            onClick = { onUpdateSubmissionStatus(item.task, SubmissionStatus.PROSES) },
-                                            shape = RoundedCornerShape(9999.dp),
-                                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                                        ) {
-                                            Text(strings.startWorkingBtn, style = MaterialTheme.typography.labelMedium)
-                                        }
-                                    }
-                                    if (item.statusEnum != SubmissionStatus.DIKUMPULKAN && item.statusEnum != SubmissionStatus.DINILAI) {
-                                        Button(
-                                            onClick = { submittingTask = item },
-                                            shape = RoundedCornerShape(9999.dp),
-                                            colors = ButtonDefaults.buttonColors(
-                                                containerColor = MaterialTheme.colorScheme.primary,
-                                                contentColor = MaterialTheme.colorScheme.onPrimary,
-                                            ),
-                                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                                            modifier = Modifier.testTag("submit_task_${item.task.id}"),
-                                        ) {
-                                            Text(strings.submitTaskBtn, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
-                                        }
-                                    } else {
-                                        StatusPill(
-                                            text = if (item.statusEnum == SubmissionStatus.DINILAI) strings.statusGraded else strings.submittedWaitingGrade,
-                                            containerColor = tokens.successBg,
-                                            contentColor = tokens.successInk,
-                                        )
-                                    }
-                                }
-                            }
+                            AssignmentTaskCard(
+                                item = item,
+                                uiState = uiState,
+                                onToggleTaskComplete = onToggleTaskComplete,
+                                onUpdateSubmissionStatus = onUpdateSubmissionStatus,
+                                onSubmit = { submittingTask = it },
+                                onToggleSubtaskDone = onToggleSubtaskDone,
+                                onOpenAssignmentAttachment = onOpenAssignmentAttachment,
+                            )
                         }
                     }
                 }
