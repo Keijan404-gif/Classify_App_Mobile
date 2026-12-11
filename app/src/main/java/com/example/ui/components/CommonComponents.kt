@@ -50,12 +50,14 @@ import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.automirrored.rounded.Assignment
 import androidx.compose.material.icons.automirrored.rounded.MenuBook
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.School
@@ -803,6 +805,7 @@ fun ClassifyFloatingNavBar(
                     val (selectedIcon, unselectedIcon) = when (tab) {
                         MainTab.DASHBOARD -> Icons.Rounded.Home to Icons.Outlined.Home
                         MainTab.ACADEMIC -> Icons.Rounded.School to Icons.Outlined.School
+                        MainTab.ANNOUNCEMENTS -> Icons.Rounded.Notifications to Icons.Outlined.Notifications
                         MainTab.TASKS -> Icons.AutoMirrored.Rounded.Assignment to Icons.AutoMirrored.Outlined.Assignment
                         MainTab.STUDY -> Icons.AutoMirrored.Rounded.MenuBook to Icons.AutoMirrored.Outlined.MenuBook
                         MainTab.FINANCE -> Icons.Rounded.AccountBalanceWallet to Icons.Outlined.AccountBalanceWallet

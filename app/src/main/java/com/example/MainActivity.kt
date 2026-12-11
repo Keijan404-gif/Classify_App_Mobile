@@ -65,6 +65,7 @@ import com.example.ui.components.ClassifyFeedbackBanner
 import com.example.ui.components.ClassifyFloatingNavBar
 import com.example.ui.components.TabSkeletonScreen
 import com.example.ui.screens.AcademicScreen
+import com.example.ui.screens.AnnouncementsScreen
 import com.example.ui.screens.AuthScreen
 import com.example.ui.screens.DashboardScreen
 import com.example.ui.screens.FinanceScreen
@@ -334,6 +335,11 @@ fun StudentAppRoot() {
                                                             financeNavTrigger++
                                                             activeTab = MainTab.FINANCE
                                                         },
+                                                        onRefresh = viewModel::refreshWorkspaceData,
+                                                    )
+
+                                                    MainTab.ANNOUNCEMENTS -> AnnouncementsScreen(
+                                                        uiState = uiState,
                                                         onRefresh = viewModel::refreshWorkspaceData,
                                                     )
 

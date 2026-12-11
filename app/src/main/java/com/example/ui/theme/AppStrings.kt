@@ -39,9 +39,15 @@ interface AppStrings {
     // Navigation Tabs
     val navDashboard: String
     val navAcademic: String
+    val navAnnouncements: String
     val navTasks: String
     val navStudy: String
     val navFinance: String
+    val announcementsTitle: String
+    val announcementsSubtitle: String
+    val announcementsEmptyTitle: String
+    val announcementsEmptyMessage: String
+    val announcementsLoading: String
     // Themes
     val themeSectionTitle: String
     val themeLavenderLight: String
@@ -163,6 +169,9 @@ interface AppStrings {
     val bagEditorFieldLabel: String
     val reportAverageLabel: String
     val reportAverageDesc: (Int) -> String
+    val gradeQuizLabel: String
+    val gradeMidtermLabel: String
+    val gradeTaskLabel: String
     val subjectGradesHeader: String
     val examsAndTopicsHeader: String
     val calendarAndHolidaysHeader: String
@@ -179,6 +188,7 @@ interface AppStrings {
     val attAbsent: String
     val evExam: String
     val evHoliday: String
+    val evAnnouncement: String
     val evActivity: String
     // Tasks & Group Submissions
     val tasksTitle: String
@@ -479,9 +489,15 @@ private object IndonesianStrings : AppStrings {
     override val generalSubject = "Umum"
     override val navDashboard = "Beranda"
     override val navAcademic = "Akademik"
+    override val navAnnouncements = "Info"
     override val navTasks = "Tugas"
     override val navStudy = "Belajar"
     override val navFinance = "Keuangan"
+    override val announcementsTitle = "Pengumuman"
+    override val announcementsSubtitle = "Info terbaru dari guru dan sekolah."
+    override val announcementsEmptyTitle = "Belum ada pengumuman"
+    override val announcementsEmptyMessage = "Pengumuman dari guru akan muncul di sini."
+    override val announcementsLoading = "Memuat pengumuman…"
     override val themeSectionTitle = "Tema Tampilan (4 Pilihan)"
     override val themeLavenderLight = "Lavender Cerah"
     override val themeSageLight = "Sage Segar"
@@ -597,7 +613,10 @@ private object IndonesianStrings : AppStrings {
     override val bagEditorTitle: (String) -> String = { d -> "Isi Tas $d" }
     override val bagEditorFieldLabel = "Perlengkapan di tas (1 per baris)"
     override val reportAverageLabel = "Rata-Rata Nilai Rapor"
-    override val reportAverageDesc: (Int) -> String = { n -> "Penilaian Guru dari $n mata pelajaran (UH, UTS, UAS)" }
+    override val reportAverageDesc: (Int) -> String = { n -> "Penilaian Guru dari $n mata pelajaran (Kuis, UTS, Tugas)" }
+    override val gradeQuizLabel = "Kuis"
+    override val gradeMidtermLabel = "UTS"
+    override val gradeTaskLabel = "Tugas"
     override val subjectGradesHeader = "Daftar Nilai Mata Pelajaran"
     override val examsAndTopicsHeader = "Jadwal Ujian & Persiapan Materi"
     override val calendarAndHolidaysHeader = "Kalender Akademik & Hari Libur"
@@ -614,6 +633,7 @@ private object IndonesianStrings : AppStrings {
     override val attAbsent = "Alpa"
     override val evExam = "Ujian"
     override val evHoliday = "Hari Libur Nasional"
+    override val evAnnouncement = "Pengumuman"
     override val evActivity = "Kegiatan Sekolah"
     override val tasksTitle = "Tugas & Kegiatan"
     override val tasksProgressLabel = "Progres Pengumpulan"
@@ -904,9 +924,15 @@ private object EnglishStrings : AppStrings {
     override val generalSubject = "General"
     override val navDashboard = "Home"
     override val navAcademic = "Academic"
+    override val navAnnouncements = "News"
     override val navTasks = "Tasks"
     override val navStudy = "Study"
     override val navFinance = "Finance"
+    override val announcementsTitle = "Announcements"
+    override val announcementsSubtitle = "Updates from your teachers and school."
+    override val announcementsEmptyTitle = "No announcements yet"
+    override val announcementsEmptyMessage = "Announcements from your teachers will appear here."
+    override val announcementsLoading = "Loading announcements…"
     override val themeSectionTitle = "Display Theme (4 Themes)"
     override val themeLavenderLight = "Lavender Light"
     override val themeSageLight = "Sage Breeze"
@@ -1022,7 +1048,10 @@ private object EnglishStrings : AppStrings {
     override val bagEditorTitle: (String) -> String = { d -> "$d Bag Checklist" }
     override val bagEditorFieldLabel = "Items to pack (1 per line)"
     override val reportAverageLabel = "Report Grade Average"
-    override val reportAverageDesc: (Int) -> String = { n -> "Teacher evaluations across $n subjects (Quiz, Midterm, Final)" }
+    override val reportAverageDesc: (Int) -> String = { n -> "Teacher scores across $n subjects (Quiz, Midterm, Task)" }
+    override val gradeQuizLabel = "Quiz"
+    override val gradeMidtermLabel = "Midterm"
+    override val gradeTaskLabel = "Task"
     override val subjectGradesHeader = "Subject Grades"
     override val examsAndTopicsHeader = "Exam Schedule & Study Checklist"
     override val calendarAndHolidaysHeader = "Academic Calendar & Holidays"
@@ -1039,6 +1068,7 @@ private object EnglishStrings : AppStrings {
     override val attAbsent = "Absent"
     override val evExam = "Exam"
     override val evHoliday = "National Holiday"
+    override val evAnnouncement = "Announcement"
     override val evActivity = "School Event"
     override val tasksTitle = "Tasks & Activities"
     override val tasksProgressLabel = "Submission Progress"
