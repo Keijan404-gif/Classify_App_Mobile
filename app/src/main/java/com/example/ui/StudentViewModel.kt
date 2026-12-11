@@ -449,7 +449,10 @@ class StudentViewModel(
 
                 when (val result = repo.syncSupabaseWorkspace(prefs.loggedInEmail)) {
                     is SupabaseStartupSyncResult.Synced -> prefsRepo.setClassCashTotal(result.classCashTotal)
-                    SupabaseStartupSyncResult.Unavailable -> Unit
+                    SupabaseStartupSyncResult.Unavailable -> showFeedbackBanner(
+                        stringsFor(prefs.language).refreshErrorBanner,
+                        isError = true,
+                    )
                     SupabaseStartupSyncResult.NeedsSignIn -> {
                         repo.clearSupabaseSession()
                         prefsRepo.logout()

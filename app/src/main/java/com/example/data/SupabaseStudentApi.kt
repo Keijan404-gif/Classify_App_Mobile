@@ -141,7 +141,7 @@ internal class SupabaseStudentApi(
         answer: String,
         groupName: String,
         groupMembers: String,
-    ) {
+    ): JSONObject {
         val session = refreshSession()
         val request = Request.Builder()
             .url("${SupabaseConfig.baseUrl.trimEnd('/')}/rest/v1/rpc/classify_mobile_submit_assignment".toHttpUrl())
@@ -157,7 +157,7 @@ internal class SupabaseStudentApi(
                 ),
             )
             .build()
-        executeObject(request)
+        return executeObject(request)
     }
 
     suspend fun registerPushDevice(installationId: String) {
@@ -276,24 +276,13 @@ internal class SupabaseStudentApi(
             )
         }
         val studentAssignments = loadStudentAssignments(accessToken)
-        if (studentAssignments != null) {
-            workspace.put("assignments", studentAssignments)
-        } else {
-            val legacyAssignments = workspace.optJSONArray("assignments")
-            if (legacyAssignments != null) {
-                for (index in 0 until legacyAssignments.length()) {
-                    legacyAssignments.optJSONObject(index)?.let { assignment ->
-                        if (assignment.isNull("workMode")) assignment.put("workMode", "individual")
-                    }
-                }
-            }
-        }
+        workspace.put("assignments", studentAssignments)
         val parsedWorkspace = parseWorkspace(workspace, email)
         return parsedWorkspace.copy(
             agendaEvents = (parsedWorkspace.agendaEvents + loadStudentAnnouncements(accessToken))
                 .distinctBy { listOf(it.title, it.dateKey, it.notes).joinToString("|") },
             teacherMaterials = loadStudentLearningMaterials(accessToken),
-            assignmentAttachments = studentAssignments?.let(::parseAssignmentAttachments) ?: emptyList(),
+            assignmentAttachments = parseAssignmentAttachments(studentAssignments),
         )
     }
 
@@ -374,19 +363,14 @@ internal class SupabaseStudentApi(
             )
         }
 
-    private suspend fun loadStudentAssignments(accessToken: String): JSONArray? {
+    private suspend fun loadStudentAssignments(accessToken: String): JSONArray {
         val request = Request.Builder()
             .url("${SupabaseConfig.baseUrl.trimEnd('/')}/rest/v1/rpc/classify_mobile_student_assignments".toHttpUrl())
             .header("apikey", SupabaseConfig.publishableKey)
             .header("Authorization", "Bearer $accessToken")
             .post(jsonBody(JSONObject()))
             .build()
-        val response = try {
-            executeObject(request)
-        } catch (error: SupabaseStudentApiException) {
-            if (error.errorCode == "PGRST202" || error.statusCode == 404) return null
-            throw error
-        }
+        val response = executeObject(request)
         return response.optJSONArray("assignments") ?: JSONArray()
     }
 
@@ -496,24 +480,7 @@ internal class SupabaseStudentApi(
         val dayPreps = loadDayPreps(accessToken, schoolId, classId)
 
         val remoteAssignments = loadStudentAssignments(accessToken)
-        val assignments = remoteAssignments?.let { rows ->
-            (0 until rows.length()).mapNotNull { rows.optJSONObject(it) }
-        } ?: getRows(
-            table = "tugas",
-            token = accessToken,
-            query = baseClassQuery + mapOf(
-                "select" to "id,judul_tugas,deskripsi,jenis,mapel_id,tanggal_deadline,status",
-                "status" to "eq.active",
-            ),
-        ).map { row ->
-            row.put("title", row.optString("judul_tugas"))
-            row.put("description", row.optString("deskripsi"))
-            row.put("kind", row.optString("jenis"))
-            row.put("workMode", "individual")
-            row.put("subject", subjects[row.optString("mapel_id")].orEmpty())
-            row.put("dueAt", row.optString("tanggal_deadline"))
-            row
-        }
+        val assignments = (0 until remoteAssignments.length()).mapNotNull { remoteAssignments.optJSONObject(it) }
 
         val gradeRows = getRows(
             table = "nilai",
@@ -565,7 +532,7 @@ internal class SupabaseStudentApi(
             extracurriculars = extracurriculars,
             agendaEvents = agendaEvents,
             payments = payments,
-            assignmentAttachments = remoteAssignments?.let(::parseAssignmentAttachments) ?: emptyList(),
+            assignmentAttachments = parseAssignmentAttachments(remoteAssignments),
         )
     }
 
@@ -992,6 +959,10 @@ internal class SupabaseStudentApi(
             remoteAssignmentId = row.optString("id").takeIf { it.isNotBlank() && !row.isNull("workMode") },
             submissionAnswer = row.optString("answer"),
             groupName = row.optString("groupName"),
+            representativeName = row.optString("representativeName"),
+            submittedByCurrentUser = row.optBoolean("submittedByCurrentUser", false),
+            allowResubmission = row.optBoolean("allowResubmission", false),
+            submissionSubmittedAt = row.optString("submittedAt").takeIf { it.isNotBlank() && it != "null" },
             teacherScore = row.optDouble("score").takeUnless { row.isNull("score") },
             assignmentMaxScore = row.optDouble("maxScore").takeUnless { row.isNull("maxScore") },
             teacherFeedback = row.optString("feedback"),
