@@ -429,9 +429,9 @@ fun AcademicScreen(
                                     Text(grade.subject, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        StatusPill(text = "UH ${grade.uhScore.toInt()}", containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
-                                        StatusPill(text = "UTS ${grade.utsScore.toInt()}", containerColor = tokens.warningBg, contentColor = tokens.warningInk)
-                                        StatusPill(text = "UAS ${grade.uasScore.toInt()}", containerColor = tokens.successBg, contentColor = tokens.successInk)
+                                        StatusPill(text = "${strings.gradeQuizLabel} ${grade.uhScore.toInt()}", containerColor = MaterialTheme.colorScheme.secondaryContainer, contentColor = MaterialTheme.colorScheme.onSecondaryContainer)
+                                        StatusPill(text = "${strings.gradeMidtermLabel} ${grade.utsScore.toInt()}", containerColor = tokens.warningBg, contentColor = tokens.warningInk)
+                                        StatusPill(text = "${strings.gradeTaskLabel} ${grade.uasScore.toInt()}", containerColor = tokens.successBg, contentColor = tokens.successInk)
                                     }
                                 }
                                 Surface(
@@ -564,6 +564,7 @@ fun AcademicScreen(
                         val (bg, fg, typeLabel) = when (typeEnum) {
                             AcademicEventType.LIBUR -> Triple(tokens.dangerBg, tokens.dangerInk, strings.evHoliday)
                             AcademicEventType.UJIAN -> Triple(tokens.warningBg, tokens.warningInk, strings.evExam)
+                            AcademicEventType.PENGUMUMAN -> Triple(tokens.infoBg, tokens.infoInk, strings.evAnnouncement)
                             AcademicEventType.KEGIATAN -> Triple(tokens.infoBg, tokens.infoInk, strings.evActivity)
                         }
                         StudentCard {

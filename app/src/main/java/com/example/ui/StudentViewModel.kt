@@ -65,6 +65,7 @@ import java.util.Locale
 enum class MainTab {
     DASHBOARD,
     ACADEMIC,
+    ANNOUNCEMENTS,
     TASKS,
     STUDY,
     FINANCE;
@@ -72,6 +73,7 @@ enum class MainTab {
     fun localizedLabel(s: AppStrings): String = when (this) {
         DASHBOARD -> s.navDashboard
         ACADEMIC -> s.navAcademic
+        ANNOUNCEMENTS -> s.navAnnouncements
         TASKS -> s.navTasks
         STUDY -> s.navStudy
         FINANCE -> s.navFinance

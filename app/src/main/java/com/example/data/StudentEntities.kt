@@ -64,6 +64,7 @@ enum class AttendanceStatus(val label: String) {
 enum class AcademicEventType(val label: String) {
     UJIAN("Ujian"),
     LIBUR("Hari Libur Nasional"),
+    PENGUMUMAN("Pengumuman"),
     KEGIATAN("Kegiatan Sekolah");
 
     companion object {

@@ -815,6 +815,7 @@ internal class SupabaseStudentApi(
         val normalizedType = sourceType.lowercase(Locale.ROOT)
         val eventType = when {
             "libur" in normalizedType || "holiday" in normalizedType -> AcademicEventType.LIBUR.name
+            "announcement" in normalizedType || "pengumuman" in normalizedType -> AcademicEventType.PENGUMUMAN.name
             "ujian" in normalizedType || "akademik" in normalizedType || "exam" in normalizedType -> AcademicEventType.UJIAN.name
             else -> AcademicEventType.KEGIATAN.name
         }
