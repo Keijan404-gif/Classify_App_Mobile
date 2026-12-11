@@ -44,7 +44,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.IntSize
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.StudentDatabase
 import com.example.data.StudentRepository
@@ -100,6 +103,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun StudentAppRoot() {
     val context = LocalContext.current.applicationContext
+    val lifecycleOwner = LocalLifecycleOwner.current
     val coroutineScope = rememberCoroutineScope()
     val viewModel: StudentViewModel = viewModel(
         factory = remember(context) {
@@ -126,6 +130,18 @@ fun StudentAppRoot() {
             isTabLoading = true
             delay(180L)
             isTabLoading = false
+        }
+    }
+
+    LaunchedEffect(activeTab, uiState.prefs.isLoggedIn, uiState.supabaseStartupChecked, lifecycleOwner) {
+        if (activeTab != MainTab.STUDY || !uiState.prefs.isLoggedIn || !uiState.supabaseStartupChecked) {
+            return@LaunchedEffect
+        }
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                viewModel.refreshTeacherMaterials()
+                delay(60_000L)
+            }
         }
     }
 

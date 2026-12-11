@@ -32,6 +32,7 @@ import com.example.data.StudentLearningMaterial
 import com.example.data.StudentAssignmentAttachment
 import com.example.data.StudentRepository
 import com.example.data.SupabaseConfig
+import com.example.data.SupabaseMaterialSyncResult
 import com.example.data.SupabaseStartupSyncResult
 import com.example.data.StudyNoteEntity
 import com.example.data.SubmissionStatus
@@ -510,6 +511,21 @@ class StudentViewModel(
                 showFeedbackBanner(s.refreshErrorBanner, isError = true)
             } finally {
                 refreshingFlow.value = false
+            }
+        }
+    }
+
+    suspend fun refreshTeacherMaterials() {
+        if (!SupabaseConfig.isConfigured) return
+        val prefs = prefsRepo.preferences.first()
+        if (!prefs.isLoggedIn || prefs.loggedInEmail.isBlank()) return
+
+        when (repo.refreshSupabaseTeacherMaterials()) {
+            SupabaseMaterialSyncResult.Synced,
+            SupabaseMaterialSyncResult.Unavailable -> Unit
+            SupabaseMaterialSyncResult.NeedsSignIn -> {
+                repo.clearSupabaseSession()
+                prefsRepo.logout()
             }
         }
     }

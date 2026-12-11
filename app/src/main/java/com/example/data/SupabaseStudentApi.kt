@@ -1,6 +1,8 @@
 package com.example.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -68,6 +70,8 @@ internal class SupabaseStudentApi(
         .callTimeout(25, TimeUnit.SECONDS)
         .build(),
 ) {
+    private val refreshMutex = Mutex()
+
     private data class RefreshedSession(
         val accessToken: String,
         val refreshToken: String,
@@ -101,6 +105,11 @@ internal class SupabaseStudentApi(
             workspace = loadAuthenticatedWorkspace(session.accessToken, session.userId, email),
             refreshToken = session.refreshToken,
         )
+    }
+
+    suspend fun refreshStudentLearningMaterials(): List<StudentLearningMaterial> {
+        val session = refreshSession()
+        return loadStudentLearningMaterials(session.accessToken)
     }
 
     suspend fun registerCashPayment(amount: Long, note: String, requestId: String): FinanceTxEntity {
@@ -211,7 +220,7 @@ internal class SupabaseStudentApi(
         }
     }
 
-    private suspend fun refreshSession(): RefreshedSession {
+    private suspend fun refreshSession(): RefreshedSession = refreshMutex.withLock {
         val currentRefreshToken = sessionStore.readRefreshToken() ?: throw SupabaseSessionMissingException()
         val authUrl = "${SupabaseConfig.baseUrl.trimEnd('/')}/auth/v1/token?grant_type=refresh_token".toHttpUrl()
         val authRequest = Request.Builder()
@@ -236,7 +245,7 @@ internal class SupabaseStudentApi(
         }
         val refreshedToken = auth.optString("refresh_token").ifBlank { currentRefreshToken }
         sessionStore.saveRefreshToken(refreshedToken)
-        return RefreshedSession(accessToken, refreshedToken, userId)
+        RefreshedSession(accessToken, refreshedToken, userId)
     }
 
     fun saveRefreshToken(refreshToken: String) = sessionStore.saveRefreshToken(refreshToken)

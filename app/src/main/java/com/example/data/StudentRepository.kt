@@ -29,6 +29,12 @@ sealed interface SupabaseStartupSyncResult {
     data object Unavailable : SupabaseStartupSyncResult
 }
 
+sealed interface SupabaseMaterialSyncResult {
+    data object Synced : SupabaseMaterialSyncResult
+    data object NeedsSignIn : SupabaseMaterialSyncResult
+    data object Unavailable : SupabaseMaterialSyncResult
+}
+
 sealed interface HolidaySyncResult {
     data class Success(val addedCount: Int) : HolidaySyncResult
     data class Error(val message: String) : HolidaySyncResult
@@ -112,6 +118,27 @@ class StudentRepository internal constructor(
             }
         } catch (_: Exception) {
             SupabaseStartupSyncResult.Unavailable
+        }
+    }
+
+    suspend fun refreshSupabaseTeacherMaterials(): SupabaseMaterialSyncResult {
+        return try {
+            _teacherMaterials.value = supabaseStudentApi.refreshStudentLearningMaterials()
+            SupabaseMaterialSyncResult.Synced
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: SupabaseSessionMissingException) {
+            SupabaseMaterialSyncResult.NeedsSignIn
+        } catch (_: SupabaseSessionExpiredException) {
+            SupabaseMaterialSyncResult.NeedsSignIn
+        } catch (error: SupabaseStudentApiException) {
+            if (error.statusCode in 400..499 || error.errorCode in setOf("P0001", "42501")) {
+                SupabaseMaterialSyncResult.NeedsSignIn
+            } else {
+                SupabaseMaterialSyncResult.Unavailable
+            }
+        } catch (_: Exception) {
+            SupabaseMaterialSyncResult.Unavailable
         }
     }
 
