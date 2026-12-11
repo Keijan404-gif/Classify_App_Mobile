@@ -24,6 +24,7 @@ class ClassifyFirebaseMessagingService : FirebaseMessagingService() {
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val sessionStore by lazy { SupabaseSessionStore(applicationContext) }
 
+    @Suppress("OVERRIDE_DEPRECATION")
     override fun onNewToken(token: String) {
         val previousId = sessionStore.readPushInstallationId()
         sessionStore.savePushInstallationId(token)

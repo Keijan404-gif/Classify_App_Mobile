@@ -3,8 +3,8 @@ package com.example
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.net.Uri
 import android.os.Bundle
+import androidx.core.net.toUri
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
@@ -499,7 +499,7 @@ private fun openSupabaseStorageFile(
         try {
             val signedUrl = requestSignedUrl(storagePath)
             val openFile = Intent(Intent.ACTION_VIEW)
-                .setDataAndType(Uri.parse(signedUrl), contentType)
+                .setDataAndType(signedUrl.toUri(), contentType)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             context.startActivity(Intent.createChooser(openFile, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         } catch (cancelled: CancellationException) {

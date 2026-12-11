@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
+import androidx.core.content.edit
 import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import javax.crypto.Cipher
@@ -19,15 +20,15 @@ internal class SupabaseSessionStore(context: Context) {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val ciphertext = cipher.doFinal(refreshToken.toByteArray(StandardCharsets.UTF_8))
-        preferences.edit()
-            .putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
-            .putString(KEY_CIPHERTEXT, Base64.encodeToString(ciphertext, Base64.NO_WRAP))
-            .apply()
+        preferences.edit {
+            putString(KEY_IV, Base64.encodeToString(cipher.iv, Base64.NO_WRAP))
+            putString(KEY_CIPHERTEXT, Base64.encodeToString(ciphertext, Base64.NO_WRAP))
+        }
     }
 
     fun savePushInstallationId(installationId: String) {
         if (installationId.isBlank()) return
-        preferences.edit().putString(KEY_PUSH_INSTALLATION_ID, installationId).apply()
+        preferences.edit { putString(KEY_PUSH_INSTALLATION_ID, installationId) }
     }
 
     fun readPushInstallationId(): String? = preferences.getString(KEY_PUSH_INSTALLATION_ID, null)
@@ -51,7 +52,7 @@ internal class SupabaseSessionStore(context: Context) {
     }
 
     fun clear() {
-        preferences.edit().clear().apply()
+        preferences.edit { clear() }
         runCatching {
             val keyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
             keyStore.deleteEntry(KEY_ALIAS)
